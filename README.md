@@ -1,31 +1,36 @@
-# WI-FI AutoConnector
+# Wi-Fi AutoConnector
 
-A native Android application written in **Kotlin** and **Jetpack Compose** (Gradle Kotlin DSL) that automatically signs in to supported captive Wi-Fi portals. Ported from the Java/shell-script `USLTD/wifi-autoconnect` repository while keeping the `ge.usltd.autoconnect` package ID, Adaptor API v1 contract, and core business logic.
+Android 12+ utility for signing in to supported open Wi-Fi networks after Android connects. The bundled adapter recognizes **Tbilisi Loves You** on the supported Cambium portal. Other portals, including Cisco WebAuth, may require manual sign-in.
 
-## Features
+[Download builds](https://github.com/USLTD/wifi-autoconnect/releases) · [Build status](https://github.com/USLTD/wifi-autoconnect/actions/workflows/release.yml) · [Private extensions](docs/adaptors.md) · [Google Stitch design brief](docs/Google-Stitch.md)
 
-- **Status tab**: Auto-connect toggle, Normal vs. opt-in Fast sign-in mode (with automatic Normal fallback), background sign-in toggle, start-on-boot toggle, live status badge, and manual Retry button.
-- **Diagnostics tab**: Real-time Android system, permission, network, Wi-Fi identity/validation, Private DNS, proxy, battery optimization, Doze, Data Saver, WebView, and Xiaomi/MIUI checks with All/Relevant filtering and direct settings shortcuts.
-- **Logs tab**: Colorized monospace log viewer with rotating 8 MB private file storage, Copy (sensitive clipboard flag), Export (`ACTION_CREATE_DOCUMENT`), Snapshot, Clear confirmation dialog, Follow switch, and Older/Newer/Latest pagination.
-- **Updates tab**: GitHub Releases checker (`USLTD/wifi-autoconnect`) with prerelease channel toggle, release notes, trusted HTTPS host checks, SHA-256 verification, package/version/signing certificate validation, and read-only `ContentProvider` APK installer handoff.
-- **Background & foreground sign-in**: `MonitorService` (`foregroundServiceType="location"`) monitors open Wi-Fi networks and coordinates `BackgroundLogin` (own-content-only `VirtualDisplay` + `Presentation`) or the foreground Compose `LoginActivity` WebView host, both powered by `LoginEngine` with process network binding and independent HTTPS 204 verification.
-- **Bundled Adaptor API v1**: `AdaptorRegistry` registers `TbilisiLovesYouAdaptor` supporting Cambium cnPilot and XV2-23T GET/POST portals while recognizing and rejecting Cisco-style WebAuth for manual sign-in.
+## Get connected
 
-## Project Structure
+1. Install the **wifi-autoconnector** APK. The two portal utilities are optional.
+2. Open **Adapters**, enable the matching adapter and select one of its modes. Normal uses the provider’s timing. Visible only keeps sign-in in the foreground. The bundled adapter also offers Fast with Normal fallback.
+3. In **Status**, enable Auto-connect. Allow precise location and turn on Location so Android can expose the Wi-Fi name. Allow notifications to see the monitor and its Stop action.
+4. Join the supported open network. Check **Status** for validation or Retry. A portal response alone does not confirm internet access.
 
-- `app/src/main/java/ge/usltd/autoconnect/` — Core Android services, engine, updater, diagnostics, state, and Compose UI (`ui/`).
-- `app/src/main/java/ge/usltd/autoconnect/adaptor/` — Adaptor API v1 interfaces, registry, and `TbilisiLovesYouAdaptor`.
-- `app/src/test/java/ge/usltd/autoconnect/` — JUnit regression tests (`AdaptorTest`, `UpdatePolicyTest`).
-- `docs/adaptors.md` — Adaptor API v1 reference documentation.
+The gear opens **Settings**. Background sign-in and start on boot are independent. Boot monitoring may require **Allow all the time** in Android location permissions and autostart access on some devices.
 
-## Building & Testing
+## Updates
 
-```bash
-./gradlew assembleDebug
-./gradlew :app:testDebugUnitTest
+Tap the download icon beside Settings to check GitHub Releases. Include pre-releases is on by default. Review the release notes and download the APK. The app checks the file size, SHA-256, package, version code and signing certificate before opening the Android installer. If prompted, allow installation from this app and tap Install again.
+
+Keep the signing key consistent across upgrades. Debug APKs use a local debug key and cannot replace a CI-signed installation.
+
+## Troubleshooting
+
+- **Checks** shows relevant network, permission, battery and device conditions. Select All to inspect every check.
+- **Logs** supports live follow, history, snapshots, copying and export. Review exported logs for network identifiers before sharing.
+- [Portal Test](portal-test/README.md) and [Portal Capture](portal-capture/README.md) are separate diagnostic apps. Keep captures private because they may contain session data.
+
+## Build and test
+
+The main app uses Kotlin, Jetpack Compose and Gradle. Use JDK 21 and the Android SDK with platform 36. From the repository root run
+
+```sh
+java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:testDebugUnitTest :app:assembleDebug
 ```
 
-## Notes & Scope
-
-- Companion standalone Java/shell utilities (`portal-test` and `portal-capture`) and the legacy non-Gradle build/CI scripts (`ci/`, `.github/`, `wifi-autoconnector/build.sh`) were omitted in this rewrite.
-- Upgrading from an APK built with a different signing key requires using the matching signing keystore.
+The debug APK is in `app/build/outputs/apk/debug/`. GitHub Actions runs unit and version tests, builds and verifies all three signed APKs and publishes release notes, `latest.json` and `SHA256SUMS.txt`. Branch pushes produce development pre-releases. Stable releases use a `vMAJOR.MINOR.PATCH` tag. See [signing](ci/signing.md).

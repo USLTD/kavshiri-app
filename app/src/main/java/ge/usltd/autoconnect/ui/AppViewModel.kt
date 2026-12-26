@@ -37,6 +37,7 @@ data class StatusUiState(
     val enabled: Boolean = false,
     val backgroundLogin: Boolean = true,
     val startOnBoot: Boolean = false,
+    val network: String? = null,
     val statusText: String = "Disabled",
     val statusTag: StatusTag = StatusTag.IDLE,
     val canRetry: Boolean = false
@@ -120,7 +121,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val fineAndLocation = State.fine(context) && State.location(context)
 
         val st = when {
-            !desired -> "Disabled"
+            !desired -> if (saved == "Android blocked service start") saved else "Disabled"
             MonitorService.alive -> saved
             saved.startsWith("Starting") -> "Starting monitor…"
             !fineAndLocation -> "Location permission/settings required"
@@ -140,7 +141,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             st.startsWith("Authenticating") || st.startsWith("Fast login") || st.startsWith("Starting") -> StatusTag.WORKING
             st.startsWith("Captive portal") -> StatusTag.SIGN_IN
             st.contains("cooldown") -> StatusTag.RETRY
-            st.contains("required") || st.startsWith("Monitor stopped") -> StatusTag.INACTIVE
+            st.contains("required") || st.startsWith("Android blocked") || st.startsWith("Monitor stopped") -> StatusTag.INACTIVE
             desired -> StatusTag.WAITING
             else -> StatusTag.IDLE
         }
@@ -151,6 +152,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     enabled = desired,
                     backgroundLogin = background,
                     startOnBoot = boot,
+                    network = if (desired && fineAndLocation && MonitorService.alive) MonitorService.currentAdapterName() else null,
                     statusText = st,
                     statusTag = tag,
                     canRetry = canRetry

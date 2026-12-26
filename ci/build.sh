@@ -38,6 +38,9 @@ import sys, pathlib, hashlib, json, re
 app, asset, badging = sys.argv[1:]
 p=pathlib.Path('dist') / asset
 fields=dict(re.findall(r"(\w+)='([^']*)'",pathlib.Path(badging).read_text()))
+if app == 'wifi-autoconnector':
+    assert fields['name'] == 'ge.usltd.autoconnect'
+    assert p.stat().st_size <= 32 * 1024 * 1024, 'APK exceeds updater size limit'
 record={'app':app,'file':asset,'package':fields['name'],'versionName':fields['versionName'],'versionCode':int(fields['versionCode']),'size':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()}
 (pathlib.Path('dist') / (app+'.json')).write_text(json.dumps(record,indent=2)+'\n')
 PY

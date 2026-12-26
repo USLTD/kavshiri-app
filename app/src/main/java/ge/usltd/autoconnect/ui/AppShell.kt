@@ -297,6 +297,7 @@ private fun AppHeader(
         Spacer(modifier = Modifier.width(8.dp))
         IconButton(
             onClick = { onSelectTab(AppTab.UPDATES) },
+            colors = IconButtonDefaults.iconButtonColors(containerColor = AutoConnectColors.Button),
             modifier = Modifier.testTag("app_updates_button")
         ) {
             val tint = when {

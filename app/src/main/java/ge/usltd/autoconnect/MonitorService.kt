@@ -32,6 +32,7 @@ class MonitorService : Service() {
     private lateinit var prefs: SharedPreferences
     private var callback: ConnectivityManager.NetworkCallback? = null
     private var selected: Network? = null
+    private var selectedAdapter: String? = null
     private var activeId = 0L
     private var nextAttempt = 0L
     private var failures = 0
@@ -239,7 +240,9 @@ class MonitorService : Service() {
             return
         }
         val n = target()
-        if (n != selected) {
+        val adapter = entry(networks[n])?.adapter
+        if (n != selected || selectedAdapter != adapter?.id()) {
+            selectedAdapter = adapter?.id()
             cancel("Wi-Fi lost or identity changed")
             selected = n
             failures = 0
@@ -499,6 +502,11 @@ class MonitorService : Service() {
         private fun cap(c: NetworkCapabilities?, capability: Int): Boolean =
             c != null && c.hasCapability(capability)
 
+
+        fun currentAdapterName(): String? {
+            val service = instance ?: return null
+            return service.entry(service.networks[service.selected])?.adapter?.displayName()
+        }
 
         // Called only by the resumed, focused dashboard. Never launch activities from background.
         fun offer(host: Activity) {

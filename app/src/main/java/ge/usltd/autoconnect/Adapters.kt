@@ -35,9 +35,23 @@ object Adapters {
 
     private fun extensions(c: Context) = State.prefs(c).getStringSet(EXTENSIONS, emptySet()).orEmpty()
 
+    private var cachedFiles = emptySet<String>()
+    private var cachedAdapters = emptyList<PortalAdaptor>()
+
+    @Synchronized
+    private fun profiles(c: Context): List<PortalAdaptor> {
+        val files = extensions(c)
+        if (files != cachedFiles) {
+            cachedAdapters = files.mapNotNull { runCatching { parse(it) }.getOrNull() }
+                .sortedBy { it.displayName() }
+            cachedFiles = files.toSet()
+        }
+        return cachedAdapters
+    }
+
     fun entries(c: Context): List<AdapterEntry> {
         val prefs = State.prefs(c)
-        val local = extensions(c).mapNotNull { runCatching { parse(it) }.getOrNull() }.sortedBy { it.displayName() }
+        val local = profiles(c)
         return (AdaptorRegistry.all() + local).map { a ->
             val legacy = if (a.id() == "ge.tbilisi.loves-you" && prefs.getBoolean("fastAuthorized", false)) "FAST" else null
             val selected = prefs.getString(modeKey(a), legacy)

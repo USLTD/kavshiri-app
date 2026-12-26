@@ -3,7 +3,6 @@ package ge.usltd.autoconnect.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,38 +19,27 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ge.usltd.autoconnect.R
 import ge.usltd.autoconnect.ui.StatusTag
 import ge.usltd.autoconnect.ui.StatusUiState
 import ge.usltd.autoconnect.ui.components.PanelCard
-import ge.usltd.autoconnect.ui.components.PanelDivider
 import ge.usltd.autoconnect.ui.components.SectionHeader
 import ge.usltd.autoconnect.ui.components.StatusBadge
 import ge.usltd.autoconnect.ui.components.SwitchSettingRow
-import ge.usltd.autoconnect.ui.components.autoConnectSwitchColors
 import ge.usltd.autoconnect.ui.theme.AutoConnectColors
 
 @Composable
@@ -80,7 +68,7 @@ fun StatusScreen(
         PanelCard {
             SectionHeader(
                 icon = Icons.Filled.Wifi,
-                title = stringResource(R.string.section_wifi_status),
+                title = state.network ?: stringResource(R.string.section_wifi_status),
                 trailing = {
                     StatusBadge(
                         label = state.statusTag.label,

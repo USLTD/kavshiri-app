@@ -1,14 +1,20 @@
-# Adaptor API v1
+# Adapter API v2
 
-Adaptors are statically bundled Java implementations. Registration is explicit in AdaptorRegistry. The monitor selects an adaptor using the SSID and security type; a new session validates the fresh redirect and classifies its protocol. Never select a protocol solely from a MAC prefix, location or subnet.
+A Kotlin PortalAdaptor declares an ID, display name, supported modes, network matcher, origin check and session factory. Register bundled providers in AdaptorRegistry. Each PortalSession owns its controller allowlist and page classification. LoginEngine handles Android network binding, WebView lifetime and HTTPS verification.
 
-- PortalAdaptor: identity, display name, API version, network matching, portal-origin recognition and session creation.
-- PortalSession: immutable per-attempt URL allowlist, request stage labels, DOM readiness, Continue action and status detection.
-- LoginEngine: owns network binding, WebView lifecycle, independent HTTPS verification, timing and cancellation.
-- MonitorService: owns foreground/background hosts, backoff and network selection. Recognized unsupported protocols stop automatic attempts until network/AP changes or user retries.
+## Private extensions
 
-TbilisiLovesYouAdaptor supports Cambium cnPilot and the observed XV2-23T GET/POST variants through the original provider page. Cisco-style WebAuth is explicitly unsupported until a complete authorized login capture is available. Do not treat portal success alone as internet connectivity. Do not replay captured session tokens or bypass access requirements.
+Import a UTF-8 JSON file under **Adapters → Import private**. The app stores the profile in its private preferences. Review the Wi-Fi name and mode before enabling it. Removal clears that profile and its settings. Replace a profile by removing it and importing the revised file.
 
-To add a provider: implement PortalAdaptor and PortalSession, register the adaptor, add sanitized fixtures and tests for both supported and rejected redirects. Keep controller authorization scoped to each session. Adaptor scripts must only interact with their validated provider page. The API is for trusted built-in code, not a sandbox for third-party code.
+```json
+{
+  "schema": 1,
+  "provider": "delta-comm-cambium",
+  "ssid": "Example Guest",
+  "modes": ["normal", "visible"]
+}
+```
 
-Run bash ci/test-adaptors.sh with JDK 21 (no Android SDK needed).
+The example only works on a compatible open network using the built-in delta-comm.connect Cambium flow. The profile supplies an exact SSID and an ordered subset of normal and visible. The first choice is the default. Visible requires the app in the foreground. No external code, arbitrary hosts, credentials or scripts are accepted. Limits are 4 KiB per file, 32 profiles and 32 UTF-8 bytes per unique SSID.
+
+The Tbilisi Loves You adapter supports the observed Cambium variants. Cisco-style WebAuth requires manual sign-in. Treat each redirect as new and validate it before starting a session. Add sanitized positive and negative regression tests when extending the API.
