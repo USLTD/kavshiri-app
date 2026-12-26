@@ -133,7 +133,7 @@ internal class LoginEngine(
 
     private fun match(c: NetworkCapabilities?): PortalAdaptor? {
         val wifiInfo = c?.transportInfo as? WifiInfo ?: return null
-        return AdaptorRegistry.find(wifiInfo.ssid, wifiInfo.currentSecurityType == WifiInfo.SECURITY_TYPE_OPEN)
+        return Adapters.match(context, wifiInfo.ssid, wifiInfo.currentSecurityType == WifiInfo.SECURITY_TYPE_OPEN)?.adapter
     }
 
     private fun matches(c: NetworkCapabilities?): Boolean {

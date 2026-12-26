@@ -211,6 +211,16 @@ class MonitorService : Service() {
         return (caps.transportInfo as? WifiInfo)?.bssid
     }
 
+    private fun entry(c: NetworkCapabilities?): AdapterEntry? {
+        val wifi = c?.transportInfo as? WifiInfo ?: return null
+        return Adapters.match(this, wifi.ssid, wifi.currentSecurityType == WifiInfo.SECURITY_TYPE_OPEN)
+    }
+
+    private fun matches(c: NetworkCapabilities?) = entry(c) != null
+
+    private fun allowBackground() = prefs.getBoolean("backgroundLogin", true) &&
+        entry(networks[selected])?.mode?.visibleOnly == false
+
     private fun target(): Network? {
         val current = selected
         if (current != null && matches(networks[current])) return current
@@ -238,7 +248,7 @@ class MonitorService : Service() {
             visibleFallback = false
             unsupported = false
             if (n != null) {
-                log("Target open Wi-Fi detected; adaptor=${match(networks[n])?.id()}")
+                log("Target open Wi-Fi detected; adaptor=${entry(networks[n])?.adapter?.id()}")
             }
         }
         if (n == null) {
@@ -247,7 +257,7 @@ class MonitorService : Service() {
         }
         val c = networks[n]
         if (activeId != 0L) {
-            if (activeBackground && !prefs.getBoolean("backgroundLogin", true)) {
+            if (activeBackground && !allowBackground()) {
                 cancel("Background login disabled")
                 visibleFallback = true
             } else {
@@ -279,7 +289,7 @@ class MonitorService : Service() {
             status("Target Wi-Fi — validation pending")
             return
         }
-        if (!prefs.getBoolean("backgroundLogin", true) || visibleFallback) {
+        if (!allowBackground() || visibleFallback) {
             status("Captive portal — open app to connect")
             return
         }
@@ -310,11 +320,11 @@ class MonitorService : Service() {
 
     private fun startBackground() {
         val targetNetwork = selected ?: return
-        if (!prefs.getBoolean("backgroundLogin", true) || visibleFallback || !ready()) return
+        if (!allowBackground() || visibleFallback || !ready()) return
         val id = ++serial
         activeId = id
         activeBackground = true
-        attemptFast = prefs.getBoolean("fastAuthorized", false) && !preferNormal
+        attemptFast = entry(networks[targetNetwork])?.mode?.fast == true && !preferNormal
         status(if (attemptFast) "Authenticating — fast…" else "Authenticating — normal…")
         log("Launching private presentation; attempt=$id; network=$targetNetwork; mode=${if (attemptFast) "F" else "B"}")
         background = BackgroundLogin(this, id).also { it.start(targetNetwork, attemptFast) }
@@ -355,7 +365,7 @@ class MonitorService : Service() {
         val id = ++serial
         activeId = id
         activeBackground = false
-        attemptFast = prefs.getBoolean("fastAuthorized", false) && !preferNormal
+        attemptFast = entry(networks[targetNetwork])?.mode?.fast == true && !preferNormal
         status(if (attemptFast) "Authenticating — fast…" else "Authenticating — normal…")
         log("Launching attached Activity WebView; attempt=$id; network=$targetNetwork; mode=${if (attemptFast) "F" else "B"}")
         try {
@@ -489,15 +499,6 @@ class MonitorService : Service() {
         private fun cap(c: NetworkCapabilities?, capability: Int): Boolean =
             c != null && c.hasCapability(capability)
 
-        private fun match(c: NetworkCapabilities?): PortalAdaptor? {
-            val wifiInfo = c?.transportInfo as? WifiInfo ?: return null
-            return AdaptorRegistry.find(
-                wifiInfo.ssid,
-                wifiInfo.currentSecurityType == WifiInfo.SECURITY_TYPE_OPEN
-            )
-        }
-
-        private fun matches(c: NetworkCapabilities?): Boolean = match(c) != null
 
         // Called only by the resumed, focused dashboard. Never launch activities from background.
         fun offer(host: Activity) {

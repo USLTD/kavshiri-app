@@ -124,7 +124,6 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onRetry = { startMonitor(MonitorService.RETRY) },
-                    onSetFastMode = viewModel::setFastMode,
                     onToggleBackgroundLogin = viewModel::setBackgroundLogin,
                     onToggleStartOnBoot = { on ->
                         if (on && (!State.fine(this) || !State.background(this))) {

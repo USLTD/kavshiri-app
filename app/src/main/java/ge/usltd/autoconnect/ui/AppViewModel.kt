@@ -17,7 +17,9 @@ enum class AppTab(val index: Int) {
     STATUS(0),
     DIAGNOSTICS(1),
     LOGS(2),
-    UPDATES(3)
+    ADAPTERS(3),
+    UPDATES(4),
+    SETTINGS(5)
 }
 
 enum class StatusTag(val label: String) {
@@ -33,7 +35,6 @@ enum class StatusTag(val label: String) {
 
 data class StatusUiState(
     val enabled: Boolean = false,
-    val fastMode: Boolean = false,
     val backgroundLogin: Boolean = true,
     val startOnBoot: Boolean = false,
     val statusText: String = "Disabled",
@@ -113,7 +114,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshStatus() {
         val desired = prefs.getBoolean("enabled", false)
-        val fast = prefs.getBoolean("fastAuthorized", false)
         val background = prefs.getBoolean("backgroundLogin", true)
         val boot = prefs.getBoolean("boot", false)
         val saved = prefs.getString("status", "Starting monitor…") ?: "Starting monitor…"
@@ -149,7 +149,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 status = StatusUiState(
                     enabled = desired,
-                    fastMode = fast,
                     backgroundLogin = background,
                     startOnBoot = boot,
                     statusText = st,
@@ -160,10 +159,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setFastMode(enabled: Boolean) {
-        prefs.edit().putBoolean("fastAuthorized", enabled).apply()
-        refreshStatus()
-    }
 
     fun setBackgroundLogin(enabled: Boolean) {
         prefs.edit().putBoolean("backgroundLogin", enabled).apply()

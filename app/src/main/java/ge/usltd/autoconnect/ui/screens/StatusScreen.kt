@@ -59,9 +59,7 @@ fun StatusScreen(
     state: StatusUiState,
     onToggleAutoConnect: (Boolean) -> Unit,
     onRetry: () -> Unit,
-    onSetFastMode: (Boolean) -> Unit,
-    onToggleBackgroundLogin: (Boolean) -> Unit,
-    onToggleStartOnBoot: (Boolean) -> Unit,
+    onAdapters: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val badgeColor = when (state.statusTag) {
@@ -145,102 +143,7 @@ fun StatusScreen(
                 onCheckedChange = onToggleAutoConnect,
                 testTag = "auto_connect_switch"
             )
-            PanelDivider()
-            ModeRow(
-                fastMode = state.fastMode,
-                onSetFastMode = onSetFastMode
-            )
-            PanelDivider()
-            SwitchSettingRow(
-                icon = Icons.Filled.Layers,
-                label = stringResource(R.string.option_background_signin),
-                checked = state.backgroundLogin,
-                onCheckedChange = onToggleBackgroundLogin,
-                testTag = "background_signin_switch"
-            )
-            PanelDivider()
-            SwitchSettingRow(
-                icon = Icons.Filled.RestartAlt,
-                label = stringResource(R.string.option_start_on_boot),
-                checked = state.startOnBoot,
-                onCheckedChange = onToggleStartOnBoot,
-                testTag = "start_on_boot_switch"
-            )
         }
-    }
-}
-
-@Composable
-private fun ModeRow(
-    fastMode: Boolean,
-    onSetFastMode: (Boolean) -> Unit
-) {
-    val modeDesc = stringResource(R.string.mode_accessibility_desc)
-    val stateDesc = if (fastMode) stringResource(R.string.mode_fast) else stringResource(R.string.mode_normal)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 2.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Bolt,
-            contentDescription = null,
-            tint = AutoConnectColors.Blue,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = stringResource(R.string.option_signin_mode),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-        androidx.compose.foundation.layout.Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .clickable { onSetFastMode(false) }
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 8.dp)
-                .testTag("mode_normal_label"),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = stringResource(R.string.mode_normal),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (fastMode) AutoConnectColors.Muted else AutoConnectColors.Blue
-            )
-        }
-        Switch(
-            checked = fastMode,
-            onCheckedChange = onSetFastMode,
-            colors = autoConnectSwitchColors(),
-            modifier = Modifier
-                .semantics {
-                    contentDescription = modeDesc
-                    stateDescription = stateDesc
-                }
-                .testTag("signin_mode_switch")
-        )
-        androidx.compose.foundation.layout.Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .clickable { onSetFastMode(true) }
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 8.dp)
-                .testTag("mode_fast_label"),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = stringResource(R.string.mode_fast),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (fastMode) AutoConnectColors.Blue else AutoConnectColors.Muted
-            )
-        }
+        AdapterSummary(onAdapters)
     }
 }

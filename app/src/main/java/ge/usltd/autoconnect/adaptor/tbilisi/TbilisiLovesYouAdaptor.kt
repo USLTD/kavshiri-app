@@ -2,18 +2,23 @@ package ge.usltd.autoconnect.adaptor.tbilisi
 
 import ge.usltd.autoconnect.adaptor.PortalAdaptor
 import ge.usltd.autoconnect.adaptor.PortalSession
+import ge.usltd.autoconnect.adaptor.LoginMode
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
 /** Known Tbilisi Loves You portal family; GET and POST are performed by the provider page. */
-class TbilisiLovesYouAdaptor : PortalAdaptor {
+class TbilisiLovesYouAdaptor(
+    private val ssid: String = "Tbilisi Loves You",
+    override val modes: List<LoginMode> = listOf(LoginMode.NORMAL, LoginMode.FAST, LoginMode.VISIBLE),
+    override val privateExtension: Boolean = false
+) : PortalAdaptor {
 
-    override fun id(): String = "ge.tbilisi.loves-you"
+    override fun id(): String = if (privateExtension) "private.$ssid" else "ge.tbilisi.loves-you"
 
-    override fun displayName(): String = SSID
+    override fun displayName(): String = ssid
 
-    override fun matchesNetwork(ssid: String?, open: Boolean): Boolean = open && SSID == ssid
+    override fun matchesNetwork(ssid: String?, open: Boolean): Boolean = open && this.ssid == ssid
 
     override fun isPortal(uri: URI?): Boolean =
         uri != null &&
@@ -27,11 +32,11 @@ class TbilisiLovesYouAdaptor : PortalAdaptor {
             throw IllegalArgumentException("Unexpected portal origin")
         }
         val q = parseQuery(redirect)
-        if (SSID == q["wlan"] && q.containsKey("switch_url")) {
+        if (ssid == q["wlan"] && q.containsKey("switch_url")) {
             throw UnsupportedOperationException("Cisco-style WebAuth")
         }
         val controller = q["ga_srvr"]
-        if (SSID != q["ga_ssid"] || !isPrivateIp(controller)) {
+        if (ssid != q["ga_ssid"] || !isPrivateIp(controller)) {
             throw IllegalArgumentException("Incomplete Cambium redirect")
         }
         return CambiumSession(controller!!)
@@ -79,7 +84,6 @@ class TbilisiLovesYouAdaptor : PortalAdaptor {
     }
 
     companion object {
-        private const val SSID = "Tbilisi Loves You"
         private const val HOST = "delta-comm.connect"
         private val IPV4_REGEX = Regex("[0-9]{1,3}(\\.[0-9]{1,3}){3}")
 

@@ -1,12 +1,12 @@
 <resources>
-    <string name="app_name">WI-FI AutoConnector</string>
+    <string name="app_name">Wi-Fi AutoConnector</string>
     <string name="notification_channel_name">Wi-Fi monitor</string>
     <string name="action_stop">Stop</string>
     <string name="action_retry">Retry</string>
-    <string name="action_settings_desc">Android app settings</string>
+    <string name="action_settings_desc">Settings</string>
 
     <string name="tab_status">Status</string>
-    <string name="tab_diagnostics">Diagnostics</string>
+    <string name="tab_diagnostics">Checks</string>
     <string name="tab_logs">Logs</string>
     <string name="tab_updates">Updates</string>
 
@@ -72,4 +72,5 @@
     <string name="update_confirm_install">Ready to install — confirm in Android</string>
     <string name="update_allow_unknown">Allow installation from this app, then tap Install update again.</string>
     <string name="update_no_notes">No release notes.</string>
+    <string name="tab_adapters">Adapters</string>
 </resources>

@@ -17,7 +17,7 @@ class AdaptorTest {
     fun adaptorMatchingAndCambiumSessionIsolation() {
         val a = AdaptorRegistry.find("\"Tbilisi Loves You\"", true)
         assertNotNull("Quoted SSID", a)
-        assertEquals(1, a!!.apiVersion())
+        assertEquals(2, a!!.apiVersion())
         assertNull("Protected network", AdaptorRegistry.find("Tbilisi Loves You", false))
         assertNull("Unknown network", AdaptorRegistry.find("Other", true))
         assertSame("Unquoted SSID", a, AdaptorRegistry.find("Tbilisi Loves You", true))
@@ -54,5 +54,21 @@ class AdaptorTest {
     fun rejectsDuplicateQueryParameter() {
         val a = AdaptorRegistry.find("Tbilisi Loves You", true)!!
         a.openSession(u("http://delta-comm.connect/?ga_ssid=Tbilisi%20Loves%20You&ga_srvr=10.1.2.3&ga_srvr=10.1.2.4"))
+    }
+
+    @Test fun privateProfilesAreScoped() {
+        val raw = """{"schema":1,"provider":"delta-comm-cambium","ssid":"Example","modes":["visible"]}"""
+        val a = Adapters.parse(raw)
+        assertTrue(a.privateExtension)
+        assertTrue(a.modes.single().visibleOnly)
+        assertSame(a, AdaptorRegistry.find("Example", true, listOf(a)))
+        assertNull(AdaptorRegistry.find("Example", false, listOf(a)))
+        assertNull(AdaptorRegistry.find("Example", true, emptyList()))
+        assertTrue(a.isPortal(u("http://delta-comm.connect/")))
+        assertFalse(a.isPortal(u("http://example.org/")))
+        for (bad in listOf(raw.replace("visible", "fast"), raw.replace("Example", "Tbilisi Loves You"),
+            raw.replace("Example", ""), raw.replace("schema", "script"), raw.replace("cambium", "other"))) {
+            assertTrue(runCatching { Adapters.parse(bad) }.isFailure)
+        }
     }
 }

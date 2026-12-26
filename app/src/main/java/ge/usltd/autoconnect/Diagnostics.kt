@@ -16,7 +16,6 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.webkit.WebView
-import ge.usltd.autoconnect.adaptor.AdaptorRegistry
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.util.Locale
@@ -200,7 +199,7 @@ object Diagnostics {
         val isOpen = (wc?.transportInfo as? WifiInfo)?.currentSecurityType == WifiInfo.SECURITY_TYPE_OPEN
         val wifiColor = when {
             wifi == null -> INFO
-            AdaptorRegistry.find(ssid, isOpen) != null -> GOOD
+            Adapters.match(c, ssid, isOpen) != null -> GOOD
             else -> INFO
         }
         r.add(Row("Wi-Fi identity", if (wifi == null) "Not connected" else ssid, wifiColor))

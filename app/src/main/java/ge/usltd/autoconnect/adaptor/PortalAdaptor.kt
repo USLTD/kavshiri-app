@@ -2,8 +2,13 @@ package ge.usltd.autoconnect.adaptor
 
 import java.net.URI
 
-/** API v1: trusted, bundled adaptors. The core owns Android networking and lifecycle. */
+enum class LoginMode(val label: String, val visibleOnly: Boolean = false, val fast: Boolean = false) {
+    NORMAL("Normal"), VISIBLE("Visible only", visibleOnly = true), FAST("Fast", fast = true)
+}
+
 interface PortalAdaptor {
+    val modes: List<LoginMode>
+    val privateExtension: Boolean get() = false
     fun id(): String
     fun displayName(): String
     fun apiVersion(): Int = API_VERSION
@@ -14,6 +19,6 @@ interface PortalAdaptor {
     fun openSession(redirect: URI?): PortalSession
 
     companion object {
-        const val API_VERSION = 1
+        const val API_VERSION = 2
     }
 }

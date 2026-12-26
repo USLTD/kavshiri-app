@@ -9,14 +9,14 @@ object AdaptorRegistry {
 
     fun all(): List<PortalAdaptor> = adaptors
 
-    fun find(ssid: String?, open: Boolean): PortalAdaptor? {
+    fun find(ssid: String?, open: Boolean, candidates: List<PortalAdaptor> = adaptors): PortalAdaptor? {
         if (ssid == null || !open) return null
         val normalized = if (ssid.length >= 2 && ssid.startsWith("\"") && ssid.endsWith("\"")) {
             ssid.substring(1, ssid.length - 1)
         } else {
             ssid
         }
-        return adaptors.firstOrNull { it.matchesNetwork(normalized, open) }
+        return candidates.firstOrNull { it.matchesNetwork(normalized, open) }
     }
 
     fun parse(value: String?): URI? = try {
