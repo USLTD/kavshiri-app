@@ -1,0 +1,75 @@
+<resources>
+    <string name="app_name">WI-FI AutoConnector</string>
+    <string name="notification_channel_name">Wi-Fi monitor</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_settings_desc">Android app settings</string>
+
+    <string name="tab_status">Status</string>
+    <string name="tab_diagnostics">Diagnostics</string>
+    <string name="tab_logs">Logs</string>
+    <string name="tab_updates">Updates</string>
+
+    <string name="section_wifi_status">Wi-Fi status</string>
+    <string name="option_auto_connect">Auto-connect</string>
+    <string name="option_signin_mode">Sign-in mode</string>
+    <string name="mode_normal">Normal</string>
+    <string name="mode_fast">Fast</string>
+    <string name="mode_accessibility_desc">Authentication mode</string>
+    <string name="option_background_signin">Background sign-in</string>
+    <string name="option_start_on_boot">Start on boot</string>
+
+    <string name="status_disabled">Disabled</string>
+    <string name="status_starting">Starting monitor…</string>
+    <string name="status_location_required">Location permission/settings required</string>
+    <string name="status_monitor_stopped">Monitor stopped — tap Retry</string>
+    <string name="status_blocked_start">Android blocked service start</string>
+
+    <string name="section_diagnostics">System diagnostics</string>
+    <string name="diagnostics_filter_all">All</string>
+    <string name="diagnostics_filter_relevant">Relevant</string>
+    <string name="diagnostics_filter_all_desc">Show all diagnostics</string>
+    <string name="diagnostics_filter_relevant_desc">Show relevant diagnostics</string>
+    <string name="diagnostics_unavailable">Unavailable</string>
+
+    <string name="logs_copy">Copy</string>
+    <string name="logs_export">Export</string>
+    <string name="logs_snapshot">Snapshot</string>
+    <string name="logs_clear">Clear</string>
+    <string name="logs_copy_desc">Copy displayed log</string>
+    <string name="logs_export_desc">Export full verbose log</string>
+    <string name="logs_snapshot_desc">Record diagnostic snapshot</string>
+    <string name="logs_clear_desc">Clear logs</string>
+    <string name="logs_follow">Follow</string>
+    <string name="logs_label_live">Live</string>
+    <string name="logs_label_paused">Paused</string>
+    <string name="logs_label_history">History</string>
+    <string name="logs_older">Older</string>
+    <string name="logs_newer">Newer</string>
+    <string name="logs_latest">Latest</string>
+    <string name="logs_empty">No logs recorded yet.</string>
+    <string name="logs_clear_title">Clear logs?</string>
+    <string name="logs_clear_message">Delete the current and archived logs.</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="toast_copied">Copied</string>
+    <string name="toast_log_saved">Full log saved</string>
+    <string name="toast_export_failed">Export failed</string>
+    <string name="toast_already_exempt">Already exempt</string>
+
+    <string name="section_installed_version">Installed version</string>
+    <string name="option_include_prereleases">Include prereleases</string>
+    <string name="section_software_update">Software update</string>
+    <string name="section_release_notes">Release notes</string>
+    <string name="update_ready">Ready to check for updates</string>
+    <string name="update_checking">Checking GitHub Releases…</string>
+    <string name="update_up_to_date">You are up to date</string>
+    <string name="update_available">Update available</string>
+    <string name="update_check_btn">Check for updates</string>
+    <string name="update_download_btn">Download update</string>
+    <string name="update_install_btn">Install update</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_verified">Verified — ready to install</string>
+    <string name="update_confirm_install">Ready to install — confirm in Android</string>
+    <string name="update_allow_unknown">Allow installation from this app, then tap Install update again.</string>
+    <string name="update_no_notes">No release notes.</string>
+</resources>
