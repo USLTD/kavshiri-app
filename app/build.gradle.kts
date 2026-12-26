@@ -11,29 +11,10 @@ android {
         applicationId = "ge.usltd.autoconnect"
         minSdk = 31
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.8.0"
+        versionCode = System.getenv("APP_VERSION_CODE")?.toInt() ?: 12
+        versionName = System.getenv("APP_VERSION_NAME") ?: "1.8.0-local"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-
-    signingConfigs {
-        create("debugConfig") {
-            storeFile = file("${rootDir}/debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
-    }
-
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debugConfig")
-        }
-        debug {
-            signingConfig = signingConfigs.getByName("debugConfig")
-        }
     }
 
     compileOptions {

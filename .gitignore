@@ -13,3 +13,8 @@
 .env
 .env.*
 /dist/
+
+.gradle/
+.kotlin/
+local.properties
+.idea/

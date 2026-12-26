@@ -1,0 +1,68 @@
+name: Build APKs
+on:
+  workflow_call:
+    inputs:
+      release_version:
+        type: string
+        required: true
+      version_code:
+        type: string
+        required: true
+      prerelease:
+        type: string
+        required: true
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: true
+      ANDROID_KEYSTORE_PASSWORD:
+        required: true
+      ANDROID_KEY_ALIAS:
+        required: true
+      ANDROID_KEY_PASSWORD:
+        required: true
+permissions:
+  contents: read
+jobs:
+  apk:
+    name: ${{ matrix.app }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [wifi-autoconnector, portal-test, portal-capture]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Missing Android SDK root}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_JAR=$SDK_ROOT/platforms/android-35/android.jar" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/build-tools/35.0.0" >> "$GITHUB_PATH"
+          test -f "$SDK_ROOT/platforms/android-35/android.jar"
+          for tool in aapt2 d8 zipalign apksigner; do test -x "$SDK_ROOT/build-tools/35.0.0/$tool"; done
+      - name: Build and verify signed APK
+        env:
+          CI_RELEASE_VERSION: ${{ inputs.release_version }}
+          CI_VERSION_CODE: ${{ inputs.version_code }}
+          CI_PRERELEASE: ${{ inputs.prerelease }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash ci/build.sh '${{ matrix.app }}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.app }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
