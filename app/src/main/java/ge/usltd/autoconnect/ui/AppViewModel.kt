@@ -17,9 +17,7 @@ enum class AppTab(val index: Int) {
     STATUS(0),
     DIAGNOSTICS(1),
     LOGS(2),
-    ADAPTERS(3),
-    UPDATES(4),
-    SETTINGS(5)
+    ADAPTERS(3)
 }
 
 enum class StatusTag(val label: String) {
@@ -37,6 +35,12 @@ data class StatusUiState(
     val enabled: Boolean = false,
     val backgroundLogin: Boolean = true,
     val startOnBoot: Boolean = false,
+    val amoled: Boolean = true,
+    val density: Int = 0,
+    val signal: Int? = null,
+    val frequency: Int? = null,
+    val speed: Int? = null,
+    val address: String? = null,
     val network: String? = null,
     val statusText: String = "Disabled",
     val statusTag: StatusTag = StatusTag.IDLE,
@@ -70,6 +74,7 @@ data class UpdatesUiState(
 )
 
 data class MainUiState(
+    val events: List<MonitorEvent> = emptyList(),
     val activeTab: AppTab = AppTab.STATUS,
     val status: StatusUiState = StatusUiState(),
     val diagnostics: DiagnosticsUiState = DiagnosticsUiState(),
@@ -91,6 +96,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+
+    private var feedRevision = Long.MIN_VALUE
+
+    private fun refreshFeed() {
+        val revision = prefs.getLong("logRevision", 0L)
+        if (revision == feedRevision) return
+        feedRevision = revision
+        val events = recentEvents(State.tail(context))
+        _uiState.update { it.copy(events = events) }
+    }
 
     private var renderedRevision: Long = Long.MIN_VALUE
     private var history: String? = null
@@ -114,6 +129,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun refreshStatus() {
+        if (_uiState.value.activeTab == AppTab.STATUS) refreshFeed()
         val desired = prefs.getBoolean("enabled", false)
         val background = prefs.getBoolean("backgroundLogin", true)
         val boot = prefs.getBoolean("boot", false)
@@ -122,9 +138,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
         val st = when {
             !desired -> if (saved == "Android blocked service start") saved else "Disabled"
+            !fineAndLocation -> "Location permission/settings required"
             MonitorService.alive -> saved
             saved.startsWith("Starting") -> "Starting monitor…"
-            !fineAndLocation -> "Location permission/settings required"
             else -> "Monitor stopped — tap Retry"
         }
 
@@ -136,6 +152,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             )
 
         val tag = when {
+            st.startsWith("Connected — waiting") || st.contains("validation pending") -> StatusTag.VERIFYING
             st.startsWith("Connected") -> StatusTag.ONLINE
             st.startsWith("Verifying") -> StatusTag.VERIFYING
             st.startsWith("Authenticating") || st.startsWith("Fast login") || st.startsWith("Starting") -> StatusTag.WORKING
@@ -146,12 +163,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             else -> StatusTag.IDLE
         }
 
+        val wifi = if (desired && fineAndLocation && MonitorService.alive) MonitorService.currentWifi() else null
+        val address = if (wifi != null) runCatching { MonitorService.currentAddress() }.getOrNull() else null
         _uiState.update {
             it.copy(
                 status = StatusUiState(
                     enabled = desired,
                     backgroundLogin = background,
                     startOnBoot = boot,
+                    amoled = prefs.getBoolean("amoled", true),
+                    density = prefs.getInt("rowDensity", 0).coerceIn(0, 2),
+                    signal = wifi?.rssi?.takeIf { r -> r in -126..-1 },
+                    frequency = wifi?.frequency?.takeIf { hz -> hz > 0 },
+                    speed = wifi?.linkSpeed?.takeIf { speed -> speed > 0 },
+                    address = address,
                     network = if (desired && fineAndLocation && MonitorService.alive) MonitorService.currentAdapterName() else null,
                     statusText = st,
                     statusTag = tag,

@@ -18,6 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.ErrorOutline
+import ge.usltd.autoconnect.ui.components.StatusBadge
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FilterList
@@ -90,15 +93,19 @@ fun UpdatesScreen(
                 title = stringResource(R.string.section_software_update)
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = state.message,
-                style = MaterialTheme.typography.bodyMedium,
+            StatusBadge(
+                label = state.message,
                 color = when {
                     state.isError -> AutoConnectColors.Red
-                    state.busy -> AutoConnectColors.Blue
-                    else -> MaterialTheme.colorScheme.onSurface
+                    state.verifiedFile != null -> AutoConnectColors.Green
+                    else -> AutoConnectColors.Blue
                 },
-                modifier = Modifier.testTag("update_status_text")
+                modifier = Modifier.testTag("update_status_text"),
+                icon = when {
+                    state.isError -> Icons.Filled.ErrorOutline
+                    state.verifiedFile != null -> Icons.Filled.Verified
+                    else -> Icons.Filled.Download
+                }
             )
 
             if (release != null) {

@@ -171,21 +171,20 @@ fun LogsScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = when {
+            ge.usltd.autoconnect.ui.components.StatusBadge(
+                label = when {
                     state.isHistory -> stringResource(R.string.logs_label_history)
                     state.follow -> stringResource(R.string.logs_label_live)
                     else -> stringResource(R.string.logs_label_paused)
                 },
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
                 color = when {
                     state.isHistory -> AutoConnectColors.Amber
                     state.follow -> AutoConnectColors.Green
                     else -> AutoConnectColors.Muted
                 },
-                modifier = Modifier.weight(1f)
+                icon = if (state.follow) Icons.Filled.VerticalAlignBottom else Icons.Filled.KeyboardArrowUp
             )
+            Spacer(Modifier.weight(1f))
             Text(
                 text = stringResource(R.string.logs_follow),
                 style = MaterialTheme.typography.bodySmall,

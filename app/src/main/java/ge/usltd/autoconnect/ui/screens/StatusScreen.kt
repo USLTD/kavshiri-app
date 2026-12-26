@@ -1,137 +1,179 @@
 package ge.usltd.autoconnect.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ge.usltd.autoconnect.R
-import ge.usltd.autoconnect.ui.StatusTag
-import ge.usltd.autoconnect.ui.StatusUiState
-import ge.usltd.autoconnect.ui.components.PanelCard
-import ge.usltd.autoconnect.ui.components.SectionHeader
-import ge.usltd.autoconnect.ui.components.StatusBadge
-import ge.usltd.autoconnect.ui.components.SwitchSettingRow
-import ge.usltd.autoconnect.ui.theme.AutoConnectColors
+import androidx.compose.ui.unit.sp
+import ge.usltd.autoconnect.Adapters
+import ge.usltd.autoconnect.ui.*
+import ge.usltd.autoconnect.ui.components.*
+import ge.usltd.autoconnect.ui.theme.AutoConnectColors as C
+import ge.usltd.autoconnect.ui.theme.JetBrainsMonoFontFamily
+
+fun StatusTag.indicator(): Pair<ImageVector, Color> = when (this) {
+    StatusTag.ONLINE -> Icons.Filled.Verified to C.Green
+    StatusTag.VERIFYING -> Icons.Filled.NetworkCheck to C.Cyan
+    StatusTag.WORKING -> Icons.Filled.Sync to C.Blue
+    StatusTag.SIGN_IN -> Icons.Filled.LockOpen to C.Amber
+    StatusTag.RETRY -> Icons.Filled.Timer to C.Amber
+    StatusTag.INACTIVE -> Icons.Filled.Warning to C.Red
+    StatusTag.WAITING -> Icons.Filled.Wifi to C.Cyan
+    StatusTag.IDLE -> Icons.Filled.PauseCircle to C.Muted
+}
 
 @Composable
 fun StatusScreen(
     state: StatusUiState,
+    events: List<MonitorEvent>,
     onToggleAutoConnect: (Boolean) -> Unit,
     onRetry: () -> Unit,
     onAdapters: () -> Unit,
-    modifier: Modifier = Modifier
+    onLogs: () -> Unit,
+    onChecks: () -> Unit
 ) {
-    val badgeColor = when (state.statusTag) {
-        StatusTag.ONLINE -> AutoConnectColors.Green
-        StatusTag.VERIFYING, StatusTag.WORKING, StatusTag.WAITING -> AutoConnectColors.Blue
-        StatusTag.SIGN_IN, StatusTag.RETRY -> AutoConnectColors.Amber
-        StatusTag.INACTIVE -> AutoConnectColors.Red
-        StatusTag.IDLE -> AutoConnectColors.Muted
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        PanelCard {
-            SectionHeader(
-                icon = Icons.Filled.Wifi,
-                title = state.network ?: stringResource(R.string.section_wifi_status),
-                trailing = {
-                    StatusBadge(
-                        label = state.statusTag.label,
-                        color = badgeColor,
-                        modifier = Modifier.testTag("status_badge")
-                    )
+    val context = LocalContext.current
+    var revision by remember { mutableIntStateOf(0) }
+    val entries = remember(revision) { Adapters.entries(context).filter { it.enabled } }
+    val active = entries.firstOrNull { it.adapter.displayName() == state.network }
+    val entry = active ?: entries.singleOrNull()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(searching) { if (searching) listState.scrollToItem(0) }
+    val shown = events.filter { it.title.contains(query, true) || it.time.contains(query) || it.type.name.contains(query, true) }
+    val (symbol, tint) = state.statusTag.indicator()
+    Column(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.weight(1f), state = listState) {
+            item {
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClick = onChecks),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(Icons.Filled.Wifi, null, Modifier.size(20.dp), C.Blue)
+                    Text(state.network ?: if (!state.enabled) "Monitoring paused" else if (state.statusTag == StatusTag.INACTIVE) "Monitor unavailable" else "No matching Wi-Fi",
+                        Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    if (active != null) StatusBadge("OPEN", C.Cyan, icon = Icons.Filled.LockOpen)
+                    Icon(Icons.Filled.Info, "Network checks", Modifier.size(18.dp), C.Muted)
                 }
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = state.statusText,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("status_message")
-                )
-                AnimatedVisibility(
-                    visible = state.canRetry,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    Button(
-                        onClick = onRetry,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = AutoConnectColors.Button,
-                            contentColor = AutoConnectColors.Blue
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("retry_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.action_retry),
-                            style = MaterialTheme.typography.labelLarge
-                        )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    state.frequency?.let { StatusBadge("$it MHz", C.Blue, icon = Icons.Filled.CellTower) }
+                    state.signal?.let { StatusBadge("$it dBm", if (it < -75) C.Amber else C.Green, icon = Icons.Filled.SignalWifi4Bar) }
+                    state.speed?.let { StatusBadge("$it Mbps", C.Cyan, icon = Icons.Filled.Speed) }
+                    state.address?.let { StatusBadge(it, C.Muted, icon = Icons.Filled.Lan) }
+                }
+                SwitchSettingRow(Icons.Filled.PowerSettingsNew, "Auto-connect", state.enabled, onToggleAutoConnect, "auto_connect_switch")
+                PanelDivider()
+                Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).clickable(onClick = onAdapters),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(Icons.Filled.Extension, null, Modifier.size(18.dp), C.Purple)
+                    Text(entry?.adapter?.displayName() ?: "Adapters", Modifier.weight(1f), fontSize = 14.sp)
+                    if (entry == null) StatusBadge("${entries.size} enabled", C.Purple)
+                    else SourceBadge(entry.adapter.privateExtension)
+                    Icon(Icons.Filled.ChevronRight, "Manage adapters", Modifier.size(18.dp), C.Muted)
+                }
+                if (entry != null) ModePicker(entry) {
+                    Adapters.save(context, entry.copy(mode = it))
+                    revision++
+                }
+                Surface(shape = RoundedCornerShape(8.dp), color = C.Surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, C.Line)) {
+                    Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(state.statusText, Modifier.weight(1f).testTag("status_message"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            StatusBadge(state.statusTag.label, tint, Modifier.testTag("status_badge"), symbol)
+                        }
+                        if (state.enabled && state.network != null) {
+                            val stage = when (state.statusTag) {
+                                StatusTag.ONLINE -> 4
+                                StatusTag.VERIFYING -> 3
+                                StatusTag.WORKING -> 2
+                                StatusTag.SIGN_IN -> 1
+                                else -> 0
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                listOf("Wi-Fi", "Portal", "Sign-in", "Verify", "Online").forEachIndexed { i, name ->
+                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Box(Modifier.fillMaxWidth().height(5.dp).background(
+                                            when {
+                                                i == stage -> tint
+                                                i == 0 -> C.Green
+                                                else -> C.Line
+                                            }, RoundedCornerShape(2.dp)))
+                                        Text(name, fontSize = 11.sp, color = if (i == stage) tint else C.Muted)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                if (searching) {
+                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+                        placeholder = { Text("Search recent activity") }, singleLine = true,
+                        trailingIcon = { IconButton(onClick = { searching = false; query = "" }) {
+                            Icon(Icons.Filled.Close, "Close search")
+                        } })
+                }
             }
+            if (shown.isEmpty()) item {
+                Text(if (query.isEmpty()) "No recent activity" else "No matching events",
+                    Modifier.padding(vertical = 14.dp), color = C.Muted)
+            }
+            items(shown) { event -> ActivityRow(event, state.density, onLogs) }
         }
-
-        PanelCard {
-            SwitchSettingRow(
-                icon = Icons.Filled.PowerSettingsNew,
-                label = stringResource(R.string.option_auto_connect),
-                checked = state.enabled,
-                onCheckedChange = onToggleAutoConnect,
-                testTag = "auto_connect_switch"
-            )
+        PanelDivider()
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { searching = !searching; query = "" }) {
+                Icon(Icons.Filled.Search, "Search activity", tint = C.Blue)
+            }
+            Button(onClick = if (state.canRetry) onRetry else onChecks,
+                modifier = Modifier.weight(1f).testTag(if (state.canRetry) "retry_button" else "checks_button"),
+                shape = RoundedCornerShape(7.dp), contentPadding = PaddingValues(6.dp)) {
+                Icon(if (state.canRetry) Icons.Filled.Refresh else Icons.Filled.MonitorHeart, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(if (state.canRetry) "Retry" else "Checks")
+            }
+            IconButton(onClick = onLogs) { Icon(Icons.Filled.History, "Full logs", tint = C.Amber) }
+            IconButton(onClick = onAdapters) { Icon(Icons.Filled.Extension, "Adapters", tint = C.Purple) }
         }
-        AdapterSummary(onAdapters)
     }
+}
+
+@Composable
+private fun ActivityRow(event: MonitorEvent, density: Int, open: () -> Unit) {
+    val (icon, color) = when (event.type) {
+        EventType.ONLINE -> Icons.Filled.Verified to C.Green
+        EventType.VERIFY -> Icons.Filled.NetworkCheck to C.Cyan
+        EventType.PORTAL -> Icons.Filled.Public to C.Amber
+        EventType.AUTH -> Icons.Filled.LockOpen to C.Blue
+        EventType.WIFI -> Icons.Filled.Wifi to C.Cyan
+        EventType.WARNING -> Icons.Filled.Warning to C.Amber
+        EventType.ERROR -> Icons.Filled.ErrorOutline to C.Red
+        EventType.MONITOR -> Icons.Filled.MonitorHeart to C.Purple
+    }
+    Row(Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 48.dp).padding(vertical = (5 + 4 * density).dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(3.dp, 38.dp).background(color, RoundedCornerShape(2.dp)))
+        Column(Modifier.weight(1f)) {
+            Text(event.time, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, color = color)
+            Text(event.title, fontSize = 13.sp, lineHeight = 17.sp)
+        }
+        StatusBadge(event.type.name, color, icon = icon)
+    }
+    PanelDivider()
 }

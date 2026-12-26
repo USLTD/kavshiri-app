@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import ge.usltd.autoconnect.adaptor.LoginMode
 import ge.usltd.autoconnect.Adapters
 import ge.usltd.autoconnect.AdapterEntry
 import ge.usltd.autoconnect.ui.StatusUiState
@@ -25,19 +26,27 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun AdapterSummary(open: () -> Unit) {
-    val context = LocalContext.current
-    val enabled = remember { Adapters.entries(context).filter { it.enabled } }
-    PanelCard(Modifier.clickable(onClick = open)) {
-        SectionHeader(Icons.Filled.Extension, "Adapters") {
-            Icon(Icons.Filled.ChevronRight, "Manage adapters", tint = C.Blue)
-        }
-        if (enabled.isEmpty()) Text("No adapters enabled", color = C.Amber)
-        enabled.forEach { entry ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(entry.adapter.displayName(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                StatusBadge(entry.mode.label, C.Green)
+fun SourceBadge(privateProfile: Boolean) {
+    if (privateProfile) StatusBadge("Private", C.Purple, icon = Icons.Filled.Lock)
+    else StatusBadge("Built-in", C.Blue, icon = Icons.Filled.Extension)
+}
+
+@Composable
+fun ModePicker(entry: AdapterEntry, select: (LoginMode) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        entry.adapter.modes.forEach { mode ->
+            val selected = mode == entry.mode
+            val icon = when (mode) {
+                LoginMode.FAST -> Icons.Filled.Bolt
+                LoginMode.VISIBLE -> Icons.Filled.Visibility
+                LoginMode.NORMAL -> Icons.Filled.Shield
             }
+            FilterChip(selected = selected, onClick = { select(mode) },
+                label = { Text(mode.label) },
+                leadingIcon = { Icon(icon, null, Modifier.size(16.dp),
+                    if (selected) C.Blue else C.Muted) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = C.Button, selectedLabelColor = C.Blue))
         }
     }
 }
@@ -81,7 +90,7 @@ fun AdapterScreen() {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusBadge("${entries.count { it.enabled }} enabled", C.Green)
+                StatusBadge("${entries.count { it.enabled }} enabled", C.Green, icon = Icons.Filled.CheckCircle)
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { picker.launch(arrayOf("application/json", "text/plain")) }) {
                     Icon(Icons.Filled.FileOpen, null, Modifier.size(18.dp))
@@ -100,22 +109,16 @@ fun AdapterScreen() {
                 }, "enabled." + a.id())
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (a.privateExtension) {
-                        StatusBadge("Private", C.Amber)
+                        SourceBadge(true)
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = { pending = entry }) {
                             Icon(Icons.Filled.DeleteOutline, "Remove " + a.displayName(), tint = C.Red)
                         }
-                    } else StatusBadge("Built-in", C.Blue)
+                    } else SourceBadge(false)
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    a.modes.forEach { mode ->
-                        FilterChip(selected = mode == entry.mode, onClick = {
-                            Adapters.save(context, entry.copy(mode = mode))
-                            refresh()
-                        }, label = { Text(mode.label) }, leadingIcon = {
-                            if (mode == entry.mode) Icon(Icons.Filled.Check, null, Modifier.size(16.dp), C.Green)
-                        })
-                    }
+                ModePicker(entry) {
+                    Adapters.save(context, entry.copy(mode = it))
+                    refresh()
                 }
             }
         }
@@ -137,7 +140,23 @@ fun SettingsScreen(
     status: StatusUiState, background: (Boolean) -> Unit, boot: (Boolean) -> Unit,
     androidSettings: () -> Unit, updates: UpdatesUiState, prereleases: (Boolean) -> Unit
 ) {
+    val prefs = ge.usltd.autoconnect.State.prefs(LocalContext.current)
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            PanelCard {
+                SectionHeader(Icons.Filled.ViewAgenda, "Activity density")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    listOf("Compact", "Balanced", "Comfortable").forEachIndexed { index, title ->
+                        FilterChip(selected = index == status.density, onClick = {
+                            prefs.edit().putInt("rowDensity", index).apply()
+                        }, label = { Text(title) })
+                    }
+                }
+                SwitchSettingRow(Icons.Filled.DarkMode, "AMOLED black", status.amoled, {
+                    prefs.edit().putBoolean("amoled", it).apply()
+                }, "amoled_switch")
+            }
+        }
         item {
             PanelCard {
                 SwitchSettingRow(Icons.Filled.Layers, "Background sign-in", status.backgroundLogin, background, "background_signin_switch")

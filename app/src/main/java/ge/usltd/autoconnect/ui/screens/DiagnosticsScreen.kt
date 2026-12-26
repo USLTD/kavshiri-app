@@ -157,7 +157,7 @@ fun DiagnosticsScreen(
                         Icon(
                             imageVector = diagIcon(row.key),
                             contentDescription = null,
-                            tint = AutoConnectColors.Muted,
+                            tint = badgeColor,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -173,6 +173,11 @@ fun DiagnosticsScreen(
                         StatusBadge(
                             label = value,
                             color = badgeColor,
+                            icon = when (badgeColor) {
+                                AutoConnectColors.Green -> Icons.Filled.CheckCircle
+                                AutoConnectColors.Red, AutoConnectColors.Amber -> Icons.Filled.Info
+                                else -> null
+                            },
                             modifier = Modifier.widthIn(max = 165.dp)
                         )
                         if (clickable) {

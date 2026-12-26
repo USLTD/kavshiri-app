@@ -87,15 +87,18 @@ fun SectionHeader(
 fun StatusBadge(
     label: String,
     color: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null
 ) {
-    Box(
+    Row(
         modifier = modifier
-            .clip(RoundedCornerShape(7.dp))
+            .clip(RoundedCornerShape(5.dp))
             .background(AutoConnectColors.tint(color))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        if (icon != null) Icon(icon, null, Modifier.size(15.dp), color)
         Text(
             text = label,
             fontFamily = JetBrainsMonoFontFamily,

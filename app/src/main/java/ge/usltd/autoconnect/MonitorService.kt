@@ -503,6 +503,18 @@ class MonitorService : Service() {
             c != null && c.hasCapability(capability)
 
 
+        fun currentWifi(): WifiInfo? {
+            val service = instance ?: return null
+            return service.networks[service.selected]?.transportInfo as? WifiInfo
+        }
+
+        fun currentAddress(): String? {
+            val service = instance ?: return null
+            val network = service.selected ?: return null
+            return service.cm.getLinkProperties(network)?.linkAddresses
+                ?.firstOrNull { it.address is java.net.Inet4Address }?.address?.hostAddress
+        }
+
         fun currentAdapterName(): String? {
             val service = instance ?: return null
             return service.entry(service.networks[service.selected])?.adapter?.displayName()

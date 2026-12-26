@@ -25,10 +25,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
 
 import androidx.compose.material.icons.filled.MonitorHeart
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.outlined.Extension
@@ -40,7 +38,6 @@ import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -48,6 +45,18 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.ui.unit.sp
+import ge.usltd.autoconnect.ui.components.StatusBadge
+import ge.usltd.autoconnect.ui.screens.indicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +74,8 @@ import ge.usltd.autoconnect.ui.screens.StatusScreen
 import ge.usltd.autoconnect.ui.screens.UpdatesScreen
 import ge.usltd.autoconnect.ui.theme.AutoConnectColors
 
+private enum class Panel { SETTINGS, UPDATES }
+
 private data class TabItem(
     val tab: AppTab,
     val labelRes: Int,
@@ -80,6 +91,7 @@ private val APP_TABS = listOf(
     TabItem(AppTab.ADAPTERS, R.string.tab_adapters, Icons.Filled.Extension, Icons.Outlined.Extension, "tab_adapters")
 )
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AppShell(
     state: MainUiState,
@@ -104,6 +116,35 @@ fun AppShell(
     onCheckUpdates: () -> Unit,
     onDownloadOrInstall: () -> Unit
 ) {
+    var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
+    panel?.let { tab ->
+        ModalBottomSheet(
+            onDismissRequest = { panel = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = AutoConnectColors.Background,
+            dragHandle = null,
+            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().fillMaxHeight(0.88f).padding(horizontal = 12.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (tab == Panel.SETTINGS) Icons.Filled.Tune else Icons.Filled.SystemUpdate,
+                        null, Modifier.size(21.dp), AutoConnectColors.Blue)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (tab == Panel.SETTINGS) "Settings" else "Updates",
+                        Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { panel = null }) { Icon(Icons.Filled.Close, "Close") }
+                }
+                ge.usltd.autoconnect.ui.components.PanelDivider()
+                Spacer(Modifier.height(8.dp))
+                if (tab == Panel.SETTINGS) {
+                    SettingsScreen(state.status, onToggleBackgroundLogin, onToggleStartOnBoot,
+                        onOpenSettings, state.updates, onTogglePrereleases)
+                } else {
+                    UpdatesScreen(state.updates, onTogglePrereleases, onCheckUpdates, onDownloadOrInstall)
+                }
+            }
+        }
+    }
     if (state.activeTab != AppTab.STATUS) {
         BackHandler {
             onSelectTab(AppTab.STATUS)
@@ -113,7 +154,7 @@ fun AppShell(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(if (state.status.amoled) androidx.compose.ui.graphics.Color.Black else AutoConnectColors.Background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
         val isExpanded = maxWidth >= 840.dp
@@ -176,18 +217,15 @@ fun AppShell(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     AppHeader(
-                        state = state, onSelectTab = onSelectTab,
+                        state = state, onSelectTab = { panel = it },
                         modifier = Modifier.widthIn(max = 720.dp)
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     TabContent(
-                        onOpenSettings = onOpenSettings,
                         onSelectTab = onSelectTab,
                         state = state,
                         onToggleAutoConnect = onToggleAutoConnect,
                         onRetry = onRetry,
-                        onToggleBackgroundLogin = onToggleBackgroundLogin,
-                        onToggleStartOnBoot = onToggleStartOnBoot,
                         onToggleDiagnosticsFilter = onToggleDiagnosticsFilter,
                         hasDiagnosticAction = hasDiagnosticAction,
                         onDiagnosticClick = onDiagnosticClick,
@@ -199,9 +237,6 @@ fun AppShell(
                         onOlderLogs = onOlderLogs,
                         onNewerLogs = onNewerLogs,
                         onLatestLogs = onLatestLogs,
-                        onTogglePrereleases = onTogglePrereleases,
-                        onCheckUpdates = onCheckUpdates,
-                        onDownloadOrInstall = onDownloadOrInstall,
                         modifier = Modifier
                             .weight(1f)
                             .widthIn(max = 720.dp)
@@ -212,22 +247,19 @@ fun AppShell(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                AppHeader(state = state, onSelectTab = onSelectTab)
+                AppHeader(state = state, onSelectTab = { panel = it })
                 CompactTabBar(
                     activeTab = state.activeTab,
                     onSelectTab = onSelectTab
                 )
                 TabContent(
-                    onOpenSettings = onOpenSettings,
                     onSelectTab = onSelectTab,
                     state = state,
                     onToggleAutoConnect = onToggleAutoConnect,
                     onRetry = onRetry,
-                    onToggleBackgroundLogin = onToggleBackgroundLogin,
-                    onToggleStartOnBoot = onToggleStartOnBoot,
                     onToggleDiagnosticsFilter = onToggleDiagnosticsFilter,
                     hasDiagnosticAction = hasDiagnosticAction,
                     onDiagnosticClick = onDiagnosticClick,
@@ -239,9 +271,6 @@ fun AppShell(
                     onOlderLogs = onOlderLogs,
                     onNewerLogs = onNewerLogs,
                     onLatestLogs = onLatestLogs,
-                    onTogglePrereleases = onTogglePrereleases,
-                    onCheckUpdates = onCheckUpdates,
-                    onDownloadOrInstall = onDownloadOrInstall,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -251,78 +280,33 @@ fun AppShell(
 
 @Composable
 private fun AppHeader(
-    state: MainUiState,
-    onSelectTab: (AppTab) -> Unit,
-    modifier: Modifier = Modifier
+    state: MainUiState, onSelectTab: (Panel) -> Unit, modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(AutoConnectColors.Blue),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Wifi,
-                contentDescription = null,
-                tint = AutoConnectColors.Background,
-                modifier = Modifier.size(22.dp)
-            )
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Wifi, null, Modifier.size(23.dp), AutoConnectColors.Blue)
+        Spacer(Modifier.width(7.dp))
+        Column(Modifier.weight(1f)) {
+            Text("AutoConnector", fontWeight = FontWeight.Bold, fontSize = 16.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(state.updates.installedLabel, style = MaterialTheme.typography.labelSmall,
+                color = AutoConnectColors.Blue, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = when (state.activeTab) {
-                    AppTab.UPDATES -> "Updates"
-                    AppTab.SETTINGS -> "Settings"
-                    else -> state.updates.installedLabel
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        val (symbol, tint) = state.status.statusTag.indicator()
+        StatusBadge(state.status.statusTag.label, tint, icon = symbol)
+        val update = state.updates
+        IconButton(onClick = { onSelectTab(Panel.UPDATES) },
+            modifier = Modifier.testTag("app_updates_button")) {
+            Icon(Icons.Filled.SystemUpdate, if (update.availableRelease != null) "Update available" else "Updates",
+                Modifier.size(22.dp), when {
+                    update.isError -> AutoConnectColors.Red
+                    update.busy -> AutoConnectColors.Amber
+                    update.availableRelease != null -> AutoConnectColors.Green
+                    else -> AutoConnectColors.Blue
+                })
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        IconButton(
-            onClick = { onSelectTab(AppTab.UPDATES) },
-            colors = IconButtonDefaults.iconButtonColors(containerColor = AutoConnectColors.Button),
-            modifier = Modifier.testTag("app_updates_button")
-        ) {
-            val tint = when {
-                state.updates.isError -> AutoConnectColors.Red
-                state.updates.availableRelease != null -> AutoConnectColors.Green
-                state.updates.busy -> AutoConnectColors.Amber
-                else -> AutoConnectColors.Blue
-            }
-            Icon(Icons.Filled.Download, stringResource(R.string.tab_updates), Modifier.size(22.dp), tint)
-        }
-        IconButton(
-            onClick = { onSelectTab(AppTab.SETTINGS) },
-            colors = IconButtonDefaults.iconButtonColors(
-                containerColor = AutoConnectColors.Button,
-                contentColor = AutoConnectColors.Blue
-            ),
-            modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .testTag("app_settings_button")
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Settings,
-                contentDescription = stringResource(R.string.action_settings_desc),
-                modifier = Modifier.size(22.dp)
-            )
+        IconButton(onClick = { onSelectTab(Panel.SETTINGS) },
+            modifier = Modifier.testTag("app_settings_button")) {
+            Icon(Icons.Filled.Tune, "Settings", Modifier.size(22.dp), AutoConnectColors.Ink)
         }
     }
 }
@@ -363,7 +347,7 @@ private fun CompactTabBar(
                         tint = when (item.tab) {
                             AppTab.DIAGNOSTICS -> AutoConnectColors.Green
                             AppTab.LOGS -> AutoConnectColors.Amber
-                            AppTab.ADAPTERS -> androidx.compose.ui.graphics.Color(0xFFC5A4FF)
+                            AppTab.ADAPTERS -> AutoConnectColors.Purple
                             else -> AutoConnectColors.Blue
                         },
                         modifier = Modifier.size(18.dp)
@@ -385,13 +369,10 @@ private fun CompactTabBar(
 
 @Composable
 private fun TabContent(
-    onOpenSettings: () -> Unit,
     onSelectTab: (AppTab) -> Unit,
     state: MainUiState,
     onToggleAutoConnect: (Boolean) -> Unit,
     onRetry: () -> Unit,
-    onToggleBackgroundLogin: (Boolean) -> Unit,
-    onToggleStartOnBoot: (Boolean) -> Unit,
     onToggleDiagnosticsFilter: () -> Unit,
     hasDiagnosticAction: (Diagnostics.Row) -> Boolean,
     onDiagnosticClick: (Diagnostics.Row) -> Unit,
@@ -403,9 +384,6 @@ private fun TabContent(
     onOlderLogs: () -> Unit,
     onNewerLogs: () -> Unit,
     onLatestLogs: () -> Unit,
-    onTogglePrereleases: (Boolean) -> Unit,
-    onCheckUpdates: () -> Unit,
-    onDownloadOrInstall: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Crossfade(
@@ -416,15 +394,14 @@ private fun TabContent(
         when (tab) {
             AppTab.STATUS -> StatusScreen(
                 state = state.status,
+                events = state.events,
+                onLogs = { onSelectTab(AppTab.LOGS) },
+                onChecks = { onSelectTab(AppTab.DIAGNOSTICS) },
                 onToggleAutoConnect = onToggleAutoConnect,
                 onRetry = onRetry,
                 onAdapters = { onSelectTab(AppTab.ADAPTERS) }
             )
             AppTab.ADAPTERS -> AdapterScreen()
-            AppTab.SETTINGS -> SettingsScreen(
-                state.status, onToggleBackgroundLogin, onToggleStartOnBoot, onOpenSettings,
-                state.updates, onTogglePrereleases
-            )
             AppTab.DIAGNOSTICS -> DiagnosticsScreen(
                 state = state.diagnostics,
                 onToggleFilter = onToggleDiagnosticsFilter,
@@ -441,12 +418,6 @@ private fun TabContent(
                 onOlder = onOlderLogs,
                 onNewer = onNewerLogs,
                 onLatest = onLatestLogs
-            )
-            AppTab.UPDATES -> UpdatesScreen(
-                state = state.updates,
-                onTogglePrereleases = onTogglePrereleases,
-                onCheckUpdates = onCheckUpdates,
-                onDownloadOrInstall = onDownloadOrInstall
             )
         }
     }
