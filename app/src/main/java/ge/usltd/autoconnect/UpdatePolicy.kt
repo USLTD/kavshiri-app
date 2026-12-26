@@ -18,6 +18,8 @@ internal object UpdatePolicy {
     fun hash(value: String?): Boolean =
         value != null && SHA256_REGEX.matches(value)
 
+    fun supportedSize(bytes: Long): Boolean = bytes in 1L..MAX_APK
+
     fun eligible(
         installed: Long,
         candidate: Long,

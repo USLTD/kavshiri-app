@@ -6,6 +6,11 @@ import org.junit.Test
 import java.net.URI
 
 class UpdatePolicyTest {
+    @Test fun oversizedHistoryDoesNotHideSupportedBuilds() {
+        val sizes = listOf(44_805_656L, 0L, -1L, UpdatePolicy.MAX_APK + 1L, UpdatePolicy.MAX_APK, 74155L)
+        org.junit.Assert.assertEquals(listOf(UpdatePolicy.MAX_APK, 74155L), sizes.filter(UpdatePolicy::supportedSize))
+    }
+
     @Test
     fun validatesVersionsEligibilityAssetsHostsAndHashes() {
         assertTrue("Prerelease", UpdatePolicy.version("1.8.0-dev.6"))

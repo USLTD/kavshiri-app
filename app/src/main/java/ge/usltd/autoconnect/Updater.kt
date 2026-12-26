@@ -201,6 +201,8 @@ class Updater(c: Context) {
                     val apk = findAsset(assets, name)
                     val metadata = findAsset(assets, "latest.json")
                     if (apk == null || metadata == null) continue
+                    // Older unshrunk Compose builds exceed the download limit.
+                    if (!UpdatePolicy.supportedSize(apk.optLong("size", -1L))) continue
                     examined++
                     val apkUrl = apk.getString("browser_download_url")
                     val metaUrl = metadata.getString("browser_download_url")
