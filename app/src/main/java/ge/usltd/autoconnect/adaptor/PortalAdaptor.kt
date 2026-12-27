@@ -8,7 +8,7 @@ enum class LoginMode(val label: String, val visibleOnly: Boolean = false, val fa
 
 interface PortalAdaptor {
     val modes: List<LoginMode>
-    val privateExtension: Boolean get() = false
+    val portalHost: String
     fun id(): String
     fun displayName(): String
     fun apiVersion(): Int = API_VERSION

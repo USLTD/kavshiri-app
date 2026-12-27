@@ -1,20 +1,23 @@
-package ge.usltd.autoconnect.adaptor.tbilisi
+package ge.usltd.autoconnect.adaptor
 
-import ge.usltd.autoconnect.adaptor.PortalAdaptor
-import ge.usltd.autoconnect.adaptor.PortalSession
-import ge.usltd.autoconnect.adaptor.LoginMode
 import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
-/** Known Tbilisi Loves You portal family; GET and POST are performed by the provider page. */
-class TbilisiLovesYouAdaptor(
-    private val ssid: String = "Tbilisi Loves You",
-    override val modes: List<LoginMode> = listOf(LoginMode.NORMAL, LoginMode.FAST, LoginMode.VISIBLE),
-    override val privateExtension: Boolean = false
+/** An imported profile supplies the network, exact host and permitted modes. */
+internal class CambiumProfile(
+    private val ssid: String,
+    override val portalHost: String,
+    override val modes: List<LoginMode>
 ) : PortalAdaptor {
+    init {
+        // Only canonical DNS labels can be used for both origin and WebView host checks.
+        require(portalHost.length <= 253 && '.' in portalHost &&
+            portalHost.split('.').all { DNS_LABEL.matches(it) } &&
+            portalHost.substringAfterLast('.').any { it in 'a'..'z' })
+    }
 
-    override fun id(): String = if (privateExtension) "private.$ssid" else "ge.tbilisi.loves-you"
+    override fun id(): String = "private.$ssid"
 
     override fun displayName(): String = ssid
 
@@ -23,7 +26,7 @@ class TbilisiLovesYouAdaptor(
     override fun isPortal(uri: URI?): Boolean =
         uri != null &&
             "http".equals(uri.scheme, ignoreCase = true) &&
-            HOST.equals(uri.host, ignoreCase = true) &&
+            portalHost.equals(uri.host, ignoreCase = true) &&
             uri.rawUserInfo == null &&
             (uri.port == -1 || uri.port == 80)
 
@@ -71,20 +74,20 @@ class TbilisiLovesYouAdaptor(
         }
 
         override fun readinessScript(): String =
-            "(function(){try{if(location.hostname!=='delta-comm.connect'||typeof connect==='undefined'||typeof button==='undefined'||!button||typeof sessionReady==='undefined'||typeof waitThenConnect!=='function'||typeof afterBrandTransition!=='function'||connect.vendor!=='cambium'||connect.preview||!connect.can_submit||typeof connect.timer!=='number')return 'not-ready';return 'ready:'+connect.timer;}catch(e){return 'not-ready';}})()"
+            "(function(){try{if(location.hostname!=='$portalHost'||typeof connect==='undefined'||typeof button==='undefined'||!button||typeof sessionReady==='undefined'||typeof waitThenConnect!=='function'||typeof afterBrandTransition!=='function'||connect.vendor!=='cambium'||connect.preview||!connect.can_submit||typeof connect.timer!=='number')return 'not-ready';return 'ready:'+connect.timer;}catch(e){return 'not-ready';}})()"
 
         override fun continueScript(fast: Boolean): String {
             // Existing opt-in fast mode is retained; normal mode preserves provider timing.
-            val edits = if (fast) "afterBrandTransition=function(fn){fn();};connect.timer=0;" else ""
-            return "(function(){try{if(location.hostname!=='delta-comm.connect'||button.disabled||window.__portalTestClicked)return 'not-clicked';${edits}window.__portalTestClicked=true;button.click();return 'clicked';}catch(e){return 'error';}})()"
+            val edits = if (fast && LoginMode.FAST in modes) "afterBrandTransition=function(fn){fn();};connect.timer=0;" else ""
+            return "(function(){try{if(location.hostname!=='$portalHost'||button.disabled||window.__portalTestClicked)return 'not-clicked';${edits}window.__portalTestClicked=true;button.click();return 'clicked';}catch(e){return 'error';}})()"
         }
 
         override fun statusScript(): String =
-            "(function(){if(location.hostname!=='delta-comm.connect')return '';let e=document.getElementById('connected-text'),f=document.getElementById('error');if(e&&getComputedStyle(e).display!=='none'&&e.getClientRects().length)return 'connected';if(f&&getComputedStyle(f).display!=='none'&&f.getClientRects().length&&f.textContent.trim())return 'failed';return '';})()"
+            "(function(){if(location.hostname!=='$portalHost')return '';let e=document.getElementById('connected-text'),f=document.getElementById('error');if(e&&getComputedStyle(e).display!=='none'&&e.getClientRects().length)return 'connected';if(f&&getComputedStyle(f).display!=='none'&&f.getClientRects().length&&f.textContent.trim())return 'failed';return '';})()"
     }
 
     companion object {
-        private const val HOST = "delta-comm.connect"
+        private val DNS_LABEL = Regex("[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
         private val IPV4_REGEX = Regex("[0-9]{1,3}(\\.[0-9]{1,3}){3}")
 
         private fun parseQuery(uri: URI): Map<String, String> {

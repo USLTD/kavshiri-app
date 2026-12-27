@@ -68,5 +68,5 @@
     <string name="update_confirm_install">Ready to install — confirm in Android</string>
     <string name="update_allow_unknown">Allow installation from this app, then tap Install update again.</string>
     <string name="update_no_notes">No release notes.</string>
-    <string name="tab_adapters">Adapters</string>
+    <string name="tab_adapters">Extensions</string>
 </resources>

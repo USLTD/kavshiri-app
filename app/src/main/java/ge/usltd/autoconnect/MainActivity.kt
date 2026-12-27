@@ -40,9 +40,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private val tick = object : Runnable {
+        private var pass = 0
         override fun run() {
             viewModel.refreshStatus()
-            if (viewModel.uiState.value.activeTab == AppTab.DIAGNOSTICS) {
+            if (viewModel.uiState.value.activeTab == AppTab.DIAGNOSTICS || ++pass % 10 == 0) {
                 viewModel.refreshDiagnostics()
             }
             MonitorService.offer(this@MainActivity)
@@ -63,6 +64,8 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
         if (State.fine(this)) {
+            viewModel.stopObservingWifi()
+            viewModel.observeWifi()
             enableAutoConnect()
         } else {
             viewModel.refreshStatus()
@@ -169,7 +172,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        Adapters.reconcile(this)
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
+        viewModel.observeWifi()
         viewModel.refreshStatus()
         viewModel.refreshDiagnostics()
         ui.removeCallbacks(tick)
@@ -186,6 +191,7 @@ class MainActivity : ComponentActivity() {
         ui.removeCallbacks(tick)
         ui.removeCallbacks(renderLog)
         prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
+        viewModel.stopObservingWifi()
         super.onPause()
     }
 
@@ -226,6 +232,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun enableAutoConnect() {
+        if (!Adapters.anyEnabled(this)) {
+            viewModel.selectTab(AppTab.ADAPTERS)
+            return
+        }
         if (!State.fine(this)) {
             viewModel.refreshStatus()
             enableLocationLauncher.launch(
@@ -261,6 +271,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startMonitor(action: String?) {
+        if (!Adapters.anyEnabled(this)) return
         if (!State.fine(this) || !State.location(this)) {
             enableAutoConnect()
             return

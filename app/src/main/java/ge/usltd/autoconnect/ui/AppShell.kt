@@ -1,94 +1,48 @@
 package ge.usltd.autoconnect.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-
-import androidx.compose.material.icons.filled.MonitorHeart
-import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.outlined.Extension
-import androidx.compose.material.icons.filled.Extension
-import ge.usltd.autoconnect.ui.screens.AdapterScreen
-import ge.usltd.autoconnect.ui.screens.SettingsScreen
-import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material.icons.outlined.MonitorHeart
-import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.ui.unit.sp
-import ge.usltd.autoconnect.ui.components.StatusBadge
-import ge.usltd.autoconnect.ui.screens.indicator
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ge.usltd.autoconnect.Diagnostics
 import ge.usltd.autoconnect.R
-import ge.usltd.autoconnect.ui.screens.DiagnosticsScreen
-import ge.usltd.autoconnect.ui.screens.LogsScreen
-import ge.usltd.autoconnect.ui.screens.StatusScreen
-import ge.usltd.autoconnect.ui.screens.UpdatesScreen
-import ge.usltd.autoconnect.ui.theme.AutoConnectColors
+import ge.usltd.autoconnect.ui.components.*
+import ge.usltd.autoconnect.ui.screens.*
+import ge.usltd.autoconnect.ui.theme.AutoConnectColors as C
+import ge.usltd.autoconnect.ui.theme.JetBrainsMonoFontFamily
+import kotlinx.coroutines.delay
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 private enum class Panel { SETTINGS, UPDATES }
 
-private data class TabItem(
-    val tab: AppTab,
-    val labelRes: Int,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
-    val testTag: String
-)
+private data class Page(val id: AppTab, val title: Int, val icon: ImageVector, val color: Color)
 
-private val APP_TABS = listOf(
-    TabItem(AppTab.STATUS, R.string.tab_status, Icons.Filled.Wifi, Icons.Outlined.Wifi, "tab_status"),
-    TabItem(AppTab.DIAGNOSTICS, R.string.tab_diagnostics, Icons.Filled.MonitorHeart, Icons.Outlined.MonitorHeart, "tab_diagnostics"),
-    TabItem(AppTab.LOGS, R.string.tab_logs, Icons.Filled.Terminal, Icons.Outlined.Terminal, "tab_logs"),
-    TabItem(AppTab.ADAPTERS, R.string.tab_adapters, Icons.Filled.Extension, Icons.Outlined.Extension, "tab_adapters")
+private val pages = listOf(
+    Page(AppTab.STATUS, R.string.tab_status, Icons.Filled.Wifi, C.Blue),
+    Page(AppTab.DIAGNOSTICS, R.string.tab_diagnostics, Icons.Filled.MonitorHeart, C.Green),
+    Page(AppTab.LOGS, R.string.tab_logs, Icons.Filled.Terminal, C.Amber),
+    Page(AppTab.ADAPTERS, R.string.tab_adapters, Icons.Filled.Extension, C.Purple)
 )
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -116,19 +70,20 @@ fun AppShell(
     onCheckUpdates: () -> Unit,
     onDownloadOrInstall: () -> Unit
 ) {
+    val importExtension = rememberImportExtension { onSelectTab(AppTab.ADAPTERS) }
     var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
     panel?.let { tab ->
         ModalBottomSheet(
             onDismissRequest = { panel = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = AutoConnectColors.Background,
+            containerColor = C.Background,
             dragHandle = null,
             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
         ) {
             Column(Modifier.fillMaxWidth().fillMaxHeight(0.88f).padding(horizontal = 12.dp)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (tab == Panel.SETTINGS) Icons.Filled.Tune else Icons.Filled.SystemUpdate,
-                        null, Modifier.size(21.dp), AutoConnectColors.Blue)
+                        null, Modifier.size(21.dp), C.Blue)
                     Spacer(Modifier.width(8.dp))
                     Text(if (tab == Panel.SETTINGS) "Settings" else "Updates",
                         Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -151,273 +106,127 @@ fun AppShell(
         }
     }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(if (state.status.amoled) androidx.compose.ui.graphics.Color.Black else AutoConnectColors.Background)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-    ) {
-        val isExpanded = maxWidth >= 840.dp
 
-        if (isExpanded) {
-            Row(modifier = Modifier.fillMaxSize()) {
-                NavigationRail(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxHeight()
-                ) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(AutoConnectColors.Blue),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Wifi,
-                            contentDescription = null,
-                            tint = AutoConnectColors.Background,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(20.dp))
-                    APP_TABS.forEach { item ->
-                        val selected = state.activeTab == item.tab
-                        NavigationRailItem(
-                            selected = selected,
-                            onClick = { onSelectTab(item.tab) },
-                            icon = {
-                                Icon(
-                                    imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                    contentDescription = stringResource(item.labelRes)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = stringResource(item.labelRes),
-                                    maxLines = 1
-                                )
-                            },
-                            colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = AutoConnectColors.Blue,
-                                selectedTextColor = AutoConnectColors.Blue,
-                                indicatorColor = AutoConnectColors.Button,
-                                unselectedIconColor = AutoConnectColors.Muted,
-                                unselectedTextColor = AutoConnectColors.Muted
-                            ),
-                            modifier = Modifier.testTag(item.testTag)
-                        )
-                    }
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    AppHeader(
-                        state = state, onSelectTab = { panel = it },
-                        modifier = Modifier.widthIn(max = 720.dp)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TabContent(
-                        onSelectTab = onSelectTab,
-                        state = state,
-                        onToggleAutoConnect = onToggleAutoConnect,
-                        onRetry = onRetry,
-                        onToggleDiagnosticsFilter = onToggleDiagnosticsFilter,
-                        hasDiagnosticAction = hasDiagnosticAction,
-                        onDiagnosticClick = onDiagnosticClick,
-                        onCopyLogs = onCopyLogs,
-                        onExportLogs = onExportLogs,
-                        onSnapshot = onSnapshot,
-                        onClearLogs = onClearLogs,
-                        onFollowChange = onFollowChange,
-                        onOlderLogs = onOlderLogs,
-                        onNewerLogs = onNewerLogs,
-                        onLatestLogs = onLatestLogs,
-                        modifier = Modifier
-                            .weight(1f)
-                            .widthIn(max = 720.dp)
-                    )
+    BoxWithConstraints(Modifier.fillMaxSize()
+        .background(if (state.status.amoled) Color.Black else C.Background)
+        .windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val wide = maxWidth >= 840.dp && maxHeight >= 380.dp
+        Row(Modifier.fillMaxSize()) {
+            if (wide) NavigationRail(containerColor = C.Background) {
+                pages.forEach { page ->
+                    NavigationRailItem(selected = state.activeTab == page.id,
+                        onClick = { onSelectTab(page.id) },
+                        icon = { Icon(page.icon, null, Modifier.size(21.dp), page.color) },
+                        label = { Text(stringResource(page.title)) })
                 }
             }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                AppHeader(state = state, onSelectTab = { panel = it })
-                if (state.activeTab != AppTab.STATUS) CompactTabBar(
-                    activeTab = state.activeTab,
-                    onSelectTab = onSelectTab
-                )
-                TabContent(
-                    onSelectTab = onSelectTab,
-                    state = state,
-                    onToggleAutoConnect = onToggleAutoConnect,
-                    onRetry = onRetry,
-                    onToggleDiagnosticsFilter = onToggleDiagnosticsFilter,
-                    hasDiagnosticAction = hasDiagnosticAction,
-                    onDiagnosticClick = onDiagnosticClick,
-                    onCopyLogs = onCopyLogs,
-                    onExportLogs = onExportLogs,
-                    onSnapshot = onSnapshot,
-                    onClearLogs = onClearLogs,
-                    onFollowChange = onFollowChange,
-                    onOlderLogs = onOlderLogs,
-                    onNewerLogs = onNewerLogs,
-                    onLatestLogs = onLatestLogs,
-                    modifier = Modifier.weight(1f)
-                )
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 10.dp)) {
+                    AppHeader(state, { panel = it }, { onSelectTab(AppTab.STATUS) }, onToggleAutoConnect)
+                    HorizontalDivider(color = C.Line)
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (state.activeTab) {
+                            AppTab.STATUS -> StatusScreen(state, onSelectTab, onRetry, importExtension,
+                                hasDiagnosticAction, onDiagnosticClick, wide)
+                            AppTab.ADAPTERS -> AdapterScreen(state.status.extensions, importExtension)
+                            AppTab.DIAGNOSTICS -> DiagnosticsScreen(state.diagnostics, onToggleDiagnosticsFilter,
+                                hasDiagnosticAction, onDiagnosticClick)
+                            AppTab.LOGS -> LogsScreen(state.logs, onCopyLogs, onExportLogs, onSnapshot,
+                                onClearLogs, onFollowChange, onOlderLogs, onNewerLogs, onLatestLogs)
+                        }
+                    }
+                    if (!wide && state.activeTab != AppTab.STATUS) {
+                        HorizontalDivider(color = C.Line)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            pages.forEach { page ->
+                                val selected = page.id == state.activeTab
+                                val label = stringResource(page.title)
+                                IconButton(onClick = { onSelectTab(page.id) },
+                                    modifier = Modifier.weight(1f)) {
+                                    Icon(page.icon, label, Modifier.size(36.dp)
+                                        .background(if (selected) C.tint(page.color) else Color.Transparent, RoundedCornerShape(7.dp))
+                                        .padding(7.dp), page.color)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun Clock() {
+    val clock by produceState(initialValue = LocalTime.now()) {
+        while (true) {
+            delay(1000L * (60 - value.second))
+            value = LocalTime.now()
+        }
+    }
+    Text(clock.format(DateTimeFormatter.ofPattern("HH:mm")), color = C.Blue,
+        fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp)
 }
 
 @Composable
 private fun AppHeader(
-    state: MainUiState, onSelectTab: (Panel) -> Unit, modifier: Modifier = Modifier
+    state: MainUiState, open: (Panel) -> Unit, back: () -> Unit, toggle: (Boolean) -> Unit
 ) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.Wifi, null, Modifier.size(23.dp), AutoConnectColors.Blue)
-        Spacer(Modifier.width(7.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Wi-Fi AutoConnector", color = AutoConnectColors.Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp,
-                maxLines = 2, lineHeight = 17.sp, overflow = TextOverflow.Ellipsis)
-            Text(state.updates.installedLabel, style = MaterialTheme.typography.labelSmall,
-                color = AutoConnectColors.Blue, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val home = state.activeTab == AppTab.STATUS
+    val monitor = home && state.status.extensions.any { it.enabled }
+    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (home) {
+            val shape = RoundedCornerShape(7.dp)
+            Box(Modifier.size(28.dp).background(C.tint(C.Blue), shape).border(1.dp, C.Blue, shape),
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Wifi, null, Modifier.size(20.dp), C.Blue)
+            }
+            Spacer(Modifier.width(7.dp))
+        } else {
+            IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = C.Blue) }
         }
-        val (symbol, tint) = state.status.statusTag.indicator()
-        StatusBadge(state.status.statusTag.label, tint, icon = symbol)
-        val update = state.updates
-        IconButton(onClick = { onSelectTab(Panel.UPDATES) },
-            modifier = Modifier.testTag("app_updates_button")) {
-            Icon(Icons.Filled.SystemUpdate, if (update.availableRelease != null) "Update available" else "Updates",
-                Modifier.size(22.dp), when {
-                    update.isError -> AutoConnectColors.Red
-                    update.busy -> AutoConnectColors.Amber
-                    update.availableRelease != null -> AutoConnectColors.Green
-                    else -> AutoConnectColors.Blue
-                })
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val small = maxWidth < 119.dp
+            val large = maxWidth >= 208.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.1f
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(if (home) "AutoConnector" else stringResource(pages.first { it.id == state.activeTab }.title),
+                    color = C.Ink, fontWeight = FontWeight.Bold, fontSize = if (small) 14.sp else 16.sp,
+                    lineHeight = 18.sp)
+                if (large) Clock()
+            }
         }
-        IconButton(onClick = { onSelectTab(Panel.SETTINGS) },
-            modifier = Modifier.testTag("app_settings_button")) {
-            Icon(Icons.Filled.Tune, "Settings", Modifier.size(22.dp), AutoConnectColors.Ink)
-        }
-    }
-}
-
-@Composable
-internal fun CompactTabBar(
-    activeTab: AppTab,
-    onSelectTab: (AppTab) -> Unit
-) {
-    val inline = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 390 && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.05f
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        APP_TABS.forEach { item ->
-            val selected = activeTab == item.tab
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 52.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onSelectTab(item.tab) }
-                    .testTag(item.testTag),
-                shape = RoundedCornerShape(8.dp),
-                color = if (selected) AutoConnectColors.Button else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (selected) AutoConnectColors.Blue else AutoConnectColors.Line
-                )
-            ) {
-                val tint = when (item.tab) {
-                    AppTab.DIAGNOSTICS -> AutoConnectColors.Green
-                    AppTab.LOGS -> AutoConnectColors.Amber
-                    AppTab.ADAPTERS -> AutoConnectColors.Purple
-                    else -> AutoConnectColors.Blue
-                }
-                val glyph: @Composable () -> Unit = {
-                    Icon(if (selected) item.selectedIcon else item.unselectedIcon,
-                        null, Modifier.size(16.dp), tint)
-                }
-                val label: @Composable () -> Unit = {
-                    Text(stringResource(item.labelRes), fontSize = 12.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) AutoConnectColors.Ink else AutoConnectColors.Muted)
-                }
-                if (inline) Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    glyph()
-                    Spacer(Modifier.width(4.dp))
-                    label()
-                } else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    glyph()
-                    label()
+        if (monitor) {
+            val enabled = state.status.enabled
+            val color = when {
+                state.status.statusTag == StatusTag.INACTIVE -> C.Red
+                enabled -> C.Green
+                else -> C.Muted
+            }
+            val shape = RoundedCornerShape(7.dp)
+            Box(Modifier.heightIn(min = 48.dp).testTag("auto_connect_switch")
+                .semantics { contentDescription = "Automatic sign-in" }
+                .toggleable(enabled, role = Role.Switch, onValueChange = toggle),
+                contentAlignment = Alignment.Center) {
+                Row(Modifier.background(C.tint(color), shape).border(1.dp, color.copy(alpha = .4f), shape)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Filled.PowerSettingsNew, null, Modifier.size(17.dp), color)
+                    Text(if (enabled) "Auto on" else "Auto off", color = color,
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun TabContent(
-    onSelectTab: (AppTab) -> Unit,
-    state: MainUiState,
-    onToggleAutoConnect: (Boolean) -> Unit,
-    onRetry: () -> Unit,
-    onToggleDiagnosticsFilter: () -> Unit,
-    hasDiagnosticAction: (Diagnostics.Row) -> Boolean,
-    onDiagnosticClick: (Diagnostics.Row) -> Unit,
-    onCopyLogs: (String) -> Unit,
-    onExportLogs: () -> Unit,
-    onSnapshot: () -> Unit,
-    onClearLogs: () -> Unit,
-    onFollowChange: (Boolean) -> Unit,
-    onOlderLogs: () -> Unit,
-    onNewerLogs: () -> Unit,
-    onLatestLogs: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Crossfade(
-        targetState = state.activeTab,
-        label = "tab_crossfade",
-        modifier = modifier.fillMaxWidth()
-    ) { tab ->
-        when (tab) {
-            AppTab.STATUS -> StatusScreen(
-                state = state.status,
-                events = state.events,
-                onSelectTab = onSelectTab,
-                onLogs = { onSelectTab(AppTab.LOGS) },
-                onChecks = { onSelectTab(AppTab.DIAGNOSTICS) },
-                onToggleAutoConnect = onToggleAutoConnect,
-                onRetry = onRetry,
-                onAdapters = { onSelectTab(AppTab.ADAPTERS) }
-            )
-            AppTab.ADAPTERS -> AdapterScreen()
-            AppTab.DIAGNOSTICS -> DiagnosticsScreen(
-                state = state.diagnostics,
-                onToggleFilter = onToggleDiagnosticsFilter,
-                hasAction = hasDiagnosticAction,
-                onRowClick = onDiagnosticClick
-            )
-            AppTab.LOGS -> LogsScreen(
-                state = state.logs,
-                onCopy = onCopyLogs,
-                onExport = onExportLogs,
-                onSnapshot = onSnapshot,
-                onClear = onClearLogs,
-                onFollowChange = onFollowChange,
-                onOlder = onOlderLogs,
-                onNewer = onNewerLogs,
-                onLatest = onLatestLogs
-            )
+        val update = state.updates
+        Tool(Icons.Filled.SystemUpdate, "Updates", when {
+            update.isError -> C.Red
+            update.busy -> C.Amber
+            update.availableRelease != null -> C.Green
+            else -> C.Ink
+        }, Modifier.testTag("app_updates_button"), if (update.availableRelease == null) 0 else 1) {
+            open(Panel.UPDATES)
+        }
+        Tool(Icons.Filled.Tune, "Settings", C.Ink, Modifier.testTag("app_settings_button")) {
+            open(Panel.SETTINGS)
         }
     }
 }

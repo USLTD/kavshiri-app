@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.SharedPreferences
 import androidx.lifecycle.AndroidViewModel
 import ge.usltd.autoconnect.Diagnostics
+import ge.usltd.autoconnect.AdapterEntry
+import ge.usltd.autoconnect.Adapters
 import ge.usltd.autoconnect.MonitorService
 import ge.usltd.autoconnect.State
 import ge.usltd.autoconnect.Updater
@@ -37,11 +39,9 @@ data class StatusUiState(
     val startOnBoot: Boolean = false,
     val amoled: Boolean = true,
     val density: Int = 0,
-    val signal: Int? = null,
-    val frequency: Int? = null,
-    val speed: Int? = null,
-    val address: String? = null,
-    val network: String? = null,
+    val wifi: WifiSnapshot = WifiSnapshot(),
+    val extensions: List<AdapterEntry> = emptyList(),
+    val retrySeconds: Long = 0L,
     val statusText: String = "Disabled",
     val statusTag: StatusTag = StatusTag.IDLE,
     val canRetry: Boolean = false
@@ -84,6 +84,10 @@ data class MainUiState(
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val context = application.applicationContext
+    private val observation = WifiObservation(context) { refreshStatus() }
+    fun observeWifi() = observation.start()
+    fun stopObservingWifi() = observation.stop()
+
     private val prefs: SharedPreferences = State.prefs(context)
     val updater: Updater = Updater(context)
 
@@ -114,6 +118,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         prefs.edit().remove("success").remove("fail").remove("last").apply()
+        Adapters.reconcile(context)
         refreshStatus()
         refreshDiagnostics()
         updateLiveLog(force = true)
@@ -121,7 +126,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectTab(tab: AppTab) {
         _uiState.update { it.copy(activeTab = tab) }
-        if (tab == AppTab.DIAGNOSTICS) {
+        refreshStatus()
+        if (tab == AppTab.DIAGNOSTICS || tab == AppTab.STATUS) {
             refreshDiagnostics()
         } else if (tab == AppTab.LOGS && _uiState.value.logs.follow) {
             updateLiveLog(force = false)
@@ -130,7 +136,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshStatus() {
         if (_uiState.value.activeTab == AppTab.STATUS) refreshFeed()
-        val desired = prefs.getBoolean("enabled", false)
+        val extensions = Adapters.entries(context)
+        val desired = prefs.getBoolean("enabled", false) && extensions.any { it.enabled }
         val background = prefs.getBoolean("backgroundLogin", true)
         val boot = prefs.getBoolean("boot", false)
         val saved = prefs.getString("status", "Starting monitor…") ?: "Starting monitor…"
@@ -163,8 +170,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             else -> StatusTag.IDLE
         }
 
-        val wifi = if (desired && fineAndLocation && MonitorService.alive) MonitorService.currentWifi() else null
-        val address = if (wifi != null) runCatching { MonitorService.currentAddress() }.getOrNull() else null
+        val wifi = observation.snapshot(fineAndLocation)
         _uiState.update {
             it.copy(
                 status = StatusUiState(
@@ -173,11 +179,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     startOnBoot = boot,
                     amoled = prefs.getBoolean("amoled", true),
                     density = prefs.getInt("rowDensity", 0).coerceIn(0, 2),
-                    signal = wifi?.rssi?.takeIf { r -> r in -126..-1 },
-                    frequency = wifi?.frequency?.takeIf { hz -> hz > 0 },
-                    speed = wifi?.linkSpeed?.takeIf { speed -> speed > 0 },
-                    address = address,
-                    network = if (desired && fineAndLocation && MonitorService.alive) MonitorService.currentAdapterName() else null,
+                    wifi = wifi,
+                    extensions = extensions,
+                    retrySeconds = if (tag == StatusTag.RETRY) MonitorService.retrySeconds() else 0L,
                     statusText = st,
                     statusTag = tag,
                     canRetry = canRetry
@@ -515,6 +519,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
+        observation.stop()
         updater.close()
         super.onCleared()
     }

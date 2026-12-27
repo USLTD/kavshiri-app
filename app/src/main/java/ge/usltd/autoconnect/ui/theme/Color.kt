@@ -22,10 +22,13 @@ object AutoConnectColors {
     val SwitchTrackOff = Color(0xFF3D4958)
     val SwitchThumbOff = Color(0xFF8292A5)
 
-    fun tint(color: Color): Color {
-        val r = (color.red + Surface.red * 4f) / 5f
-        val g = (color.green + Surface.green * 4f) / 5f
-        val b = (color.blue + Surface.blue * 4f) / 5f
-        return Color(red = r, green = g, blue = b, alpha = 1f)
+    fun tint(color: Color): Color = when (color) {
+        Green -> Color(0xFF003B32)
+        Blue -> Color(0xFF003256)
+        Amber -> Color(0xFF402B03)
+        Purple -> Color(0xFF2B2049)
+        Red -> Color(0xFF540F23)
+        Cyan -> Color(0xFF073340)
+        else -> SurfaceElevated
     }
 }

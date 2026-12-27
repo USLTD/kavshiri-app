@@ -2,6 +2,11 @@ package ge.usltd.autoconnect.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +37,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ge.usltd.autoconnect.ui.theme.AutoConnectColors
-import ge.usltd.autoconnect.ui.theme.JetBrainsMonoFontFamily
 
 @Composable
 fun PanelCard(
@@ -94,15 +98,14 @@ fun StatusBadge(
         modifier = modifier
             .clip(RoundedCornerShape(5.dp))
             .background(AutoConnectColors.tint(color))
-            .padding(horizontal = 6.dp, vertical = 3.dp),
+            .padding(horizontal = 7.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(15.dp), color)
         Text(
             text = label,
-            fontFamily = JetBrainsMonoFontFamily,
-            style = MaterialTheme.typography.labelSmall,
+            fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold,
             color = color
         )
     }
@@ -167,4 +170,25 @@ fun PanelDivider() {
         thickness = 1.dp,
         modifier = Modifier.padding(vertical = 2.dp)
     )
+}
+
+@Composable
+fun Tool(
+    icon: ImageVector, label: String, color: Color,
+    modifier: Modifier = Modifier, count: Int = 0, onClick: () -> Unit
+) {
+    Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        IconButton(onClick = onClick, modifier = Modifier.size(48.dp)
+            .semantics { contentDescription = if (count > 0) "$label · $count" else label }) {
+            Box(Modifier.size(39.dp).background(AutoConnectColors.Background, RoundedCornerShape(7.dp))
+                .border(1.dp, AutoConnectColors.Line, RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(21.dp), color)
+            }
+        }
+        if (count > 0) {
+            Text(count.toString(), color = AutoConnectColors.Background, fontSize = 11.sp, lineHeight = 14.sp,
+                fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopEnd)
+                    .background(color, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
+        }
+    }
 }

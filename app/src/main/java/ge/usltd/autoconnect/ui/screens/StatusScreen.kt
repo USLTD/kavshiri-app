@@ -1,14 +1,17 @@
 package ge.usltd.autoconnect.ui.screens
 
 import androidx.compose.foundation.background
-import kotlinx.coroutines.launch
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,182 +22,345 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ge.usltd.autoconnect.Adapters
+import ge.usltd.autoconnect.Diagnostics
 import ge.usltd.autoconnect.ui.*
 import ge.usltd.autoconnect.ui.components.*
 import ge.usltd.autoconnect.ui.theme.AutoConnectColors as C
 import ge.usltd.autoconnect.ui.theme.JetBrainsMonoFontFamily
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-fun StatusTag.indicator(): Pair<ImageVector, Color> = when (this) {
-    StatusTag.ONLINE -> Icons.Filled.Verified to C.Green
-    StatusTag.VERIFYING -> Icons.Filled.NetworkCheck to C.Cyan
-    StatusTag.WORKING -> Icons.Filled.Sync to C.Blue
-    StatusTag.SIGN_IN -> Icons.Filled.LockOpen to C.Amber
-    StatusTag.RETRY -> Icons.Filled.Timer to C.Amber
-    StatusTag.INACTIVE -> Icons.Filled.Warning to C.Red
-    StatusTag.WAITING -> Icons.Filled.Wifi to C.Cyan
-    StatusTag.IDLE -> Icons.Filled.PauseCircle to C.Muted
+private data class Mark(val label: String, val icon: ImageVector, val color: Color)
+
+private fun InternetState.mark() = when (this) {
+    InternetState.OFF -> Mark("Wi-Fi off", Icons.Filled.WifiOff, C.Amber)
+    InternetState.DISCONNECTED -> Mark("Offline", Icons.Filled.WifiOff, C.Muted)
+    InternetState.PENDING -> Mark("Checking", Icons.Filled.Sync, C.Cyan)
+    InternetState.CAPTIVE -> Mark("Sign in", Icons.Filled.LockOpen, C.Amber)
+    InternetState.VALIDATED -> Mark("Online", Icons.Filled.Verified, C.Green)
+    InternetState.UNKNOWN -> Mark("Unknown", Icons.Filled.Info, C.Muted)
+}
+
+private fun EventType.mark() = when (this) {
+    EventType.ONLINE -> Mark("Verified", Icons.Filled.Verified, C.Green)
+    EventType.VERIFY -> Mark("Check", Icons.Filled.NetworkCheck, C.Cyan)
+    EventType.PORTAL -> Mark("Portal", Icons.Filled.Public, C.Amber)
+    EventType.AUTH -> Mark("Sign-in", Icons.Filled.LockOpen, C.Blue)
+    EventType.WIFI -> Mark("Wi-Fi", Icons.Filled.Wifi, C.Cyan)
+    EventType.WARNING -> Mark("Warning", Icons.Filled.Warning, C.Amber)
+    EventType.ERROR -> Mark("Failed", Icons.Filled.ErrorOutline, C.Red)
+    EventType.MONITOR -> Mark("Monitor", Icons.Filled.MonitorHeart, C.Purple)
+}
+
+private enum class Filter(val title: String, val icon: ImageVector, val color: Color) {
+    ALL("All", Icons.Filled.History, C.Blue),
+    NETWORK("Wi-Fi", Icons.Filled.Wifi, C.Cyan),
+    ACCESS("Sign-in", Icons.Filled.LockOpen, C.Green),
+    ISSUES("Issues", Icons.Filled.Warning, C.Amber);
+
+    fun accepts(type: EventType) = when (this) {
+        ALL -> true
+        NETWORK -> type == EventType.WIFI || type == EventType.MONITOR
+        ACCESS -> type == EventType.AUTH || type == EventType.PORTAL || type == EventType.VERIFY || type == EventType.ONLINE
+        ISSUES -> type == EventType.ERROR || type == EventType.WARNING
+    }
+}
+
+@Composable
+private fun NetworkSummary(wifi: WifiSnapshot, open: () -> Unit) {
+    val mark = wifi.internet.mark()
+    val name = wifi.name ?: when (wifi.internet) {
+        InternetState.DISCONNECTED -> "No Wi-Fi connection"
+        InternetState.OFF -> "Wi-Fi disabled"
+        InternetState.UNKNOWN -> "Wi-Fi status"
+        else -> "Wi-Fi connected"
+    }
+    Column(Modifier.fillMaxWidth().clickable(onClick = open).padding(bottom = 5.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(if (wifi.open == false) Icons.Filled.WifiLock else Icons.Filled.Wifi,
+                null, Modifier.size(21.dp), C.Blue)
+            Text(name, Modifier.weight(1f), color = C.Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            StatusBadge(mark.label, mark.color, icon = mark.icon)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Wi-Fi settings", Modifier.size(18.dp), C.Muted)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            wifi.frequency?.let {
+                val band = when (it) {
+                    in 2400..2500 -> "2.4 GHz"
+                    in 4900..5924 -> "5 GHz"
+                    in 5925..7125 -> "6 GHz"
+                    else -> "$it MHz"
+                }
+                Metric(Icons.Filled.CellTower, band, C.Cyan)
+            }
+            wifi.signal?.let { Metric(Icons.Filled.SignalWifi4Bar, "$it dBm", if (it < -75) C.Amber else C.Green) }
+            wifi.speed?.let { Metric(Icons.Filled.Speed, "$it Mbps", C.Blue) }
+            wifi.address?.let { Metric(Icons.Filled.Lan, it, C.Purple) }
+        }
+    }
+}
+
+@Composable
+private fun Metric(icon: ImageVector, value: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Icon(icon, null, Modifier.size(15.dp), color)
+        Text(value, fontSize = 12.sp, lineHeight = 17.sp, color = C.Ink, fontFamily = JetBrainsMonoFontFamily)
+    }
+}
+
+@Composable
+private fun SignInSummary(status: StatusUiState, onImport: () -> Unit, extensions: () -> Unit,
+                          checks: () -> Unit, retry: () -> Unit) {
+    val context = LocalContext.current
+    val entries = status.extensions
+    if (entries.isEmpty()) {
+        ExtensionSetup(onImport)
+        return
+    }
+    val enabled = entries.filter { it.enabled }
+    val matched = enabled.firstOrNull { it.adapter.displayName() == status.wifi.name && status.wifi.open == true }
+    val current = matched ?: enabled.singleOrNull()
+    Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable(onClick = extensions),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(Icons.Filled.Extension, null, Modifier.size(18.dp), C.Purple)
+        Text(when {
+            enabled.isEmpty() -> "Enable an extension"
+            matched != null -> matched.adapter.portalHost
+            current != null -> current.adapter.displayName()
+            else -> "Private extensions"
+        }, Modifier.weight(1f), color = C.Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        if (enabled.isEmpty()) StatusBadge("Manage", C.Blue, icon = Icons.Filled.Tune)
+        else if (current == null) StatusBadge("${enabled.size} enabled", C.Purple, icon = Icons.Filled.Lock)
+        else if (current.mode.visibleOnly || !status.backgroundLogin)
+            StatusBadge("Foreground", C.Cyan, icon = Icons.Filled.Visibility)
+        else StatusBadge("Background", C.Purple, icon = Icons.Filled.Layers)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Manage extensions", Modifier.size(17.dp), C.Muted)
+    }
+    if (current != null) ModePicker(current) { Adapters.save(context, current.copy(mode = it)) }
+    if (status.enabled || status.statusTag == StatusTag.INACTIVE) {
+        val (icon, color) = when (status.statusTag) {
+            StatusTag.INACTIVE -> Icons.Filled.ErrorOutline to C.Red
+            StatusTag.SIGN_IN, StatusTag.RETRY -> Icons.Filled.Timer to C.Amber
+            StatusTag.ONLINE -> Icons.Filled.Verified to C.Green
+            StatusTag.WORKING, StatusTag.VERIFYING -> Icons.Filled.Sync to C.Cyan
+            else -> Icons.Filled.MonitorHeart to C.Blue
+        }
+        val message = when {
+            status.retrySeconds > 0 -> "Retry in ${status.retrySeconds} s"
+            status.statusTag == StatusTag.WAITING && status.wifi.open == false -> "Waiting for an open network"
+            status.statusTag == StatusTag.WAITING && status.wifi.name != null && matched == null -> "No enabled extension matches this network"
+            status.statusText == "Connected — waiting for Android validation" -> "Waiting for Android validation"
+            else -> status.statusText.removePrefix("Connected — ")
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 5.dp)
+            .background(C.tint(color), RoundedCornerShape(6.dp)).heightIn(min = 35.dp).padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(17.dp), color)
+            Text(message, Modifier.weight(1f).testTag("status_message").padding(vertical = 5.dp),
+                color = C.Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            if (status.canRetry) TextButton(onClick = retry, modifier = Modifier.testTag("retry_button")) { Text("Retry") }
+            else if (status.statusTag == StatusTag.INACTIVE) TextButton(onClick = checks) { Text("Checks") }
+        }
+    }
+}
+
+@Composable
+private fun Filters(events: List<MonitorEvent>, filter: Filter, select: (Filter) -> Unit) {
+    BoxWithConstraints {
+        val small = maxWidth < 365.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Filter.entries.forEach { item ->
+                val count = events.count { item.accepts(it.type) }
+                val selected = item == filter
+                val shape = RoundedCornerShape(6.dp)
+                Box(Modifier.weight(if (item == Filter.ALL) 0.85f else 1f).heightIn(min = 48.dp)
+                    .selectable(selected, role = Role.Tab) { select(item) }, contentAlignment = Alignment.Center) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 34.dp)
+                        .background(if (selected) item.color else C.Background, shape)
+                        .border(1.dp, if (selected) item.color else C.Line, shape)
+                        .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+                        val color = if (selected) Color.Black else item.color
+                        val showTitle = !small || item == Filter.ALL
+                        if (!small || item != Filter.ALL)
+                            Icon(item.icon, if (showTitle) null else item.title, Modifier.size(15.dp), color)
+                        if (showTitle) Text(item.title, color = if (selected) Color.Black else C.Ink,
+                            fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 15.sp)
+                        Text(count.toString(), color = color, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventRow(event: MonitorEvent, density: Int, details: () -> Unit) {
+    val mark = event.type.mark()
+    Row(Modifier.fillMaxWidth().clickable(onClick = details).heightIn(min = (48 + density * 8).dp)
+        .padding(vertical = (5 + density * 3).dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(4.dp, if (event.detail.isEmpty()) 31.dp else 41.dp).background(mark.color, RoundedCornerShape(2.dp)))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(event.time, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, color = C.Muted)
+                Text(event.title, color = C.Ink, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+            }
+            if (event.detail.isNotBlank()) Metric(mark.icon, event.detail, mark.color)
+        }
+        StatusBadge(mark.label, mark.color, icon = mark.icon)
+    }
+    HorizontalDivider(color = C.Line)
 }
 
 @Composable
 fun StatusScreen(
-    state: StatusUiState,
-    onSelectTab: (AppTab) -> Unit,
-    events: List<MonitorEvent>,
-    onToggleAutoConnect: (Boolean) -> Unit,
-    onRetry: () -> Unit,
-    onAdapters: () -> Unit,
-    onLogs: () -> Unit,
-    onChecks: () -> Unit
+    state: MainUiState,
+    select: (AppTab) -> Unit,
+    retry: () -> Unit,
+    onImport: () -> Unit,
+    hasAction: (Diagnostics.Row) -> Boolean,
+    openAction: (Diagnostics.Row) -> Unit,
+    wide: Boolean
 ) {
-    val context = LocalContext.current
-    var revision by remember { mutableIntStateOf(0) }
-    val entries = remember(revision) { Adapters.entries(context).filter { it.enabled } }
-    val active = entries.firstOrNull { it.adapter.displayName() == state.network }
-    val entry = active ?: entries.singleOrNull()
-    val scope = rememberCoroutineScope()
-    val compact = LocalConfiguration.current.screenWidthDp < 840
+    val status = state.status
+    val list = rememberLazyListState()
+    val background = if (status.amoled) Color.Black else C.Background
+    var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val shown = events.filter { it.title.contains(query, true) || it.time.contains(query) || it.type.name.contains(query, true) }
-    val (symbol, tint) = state.statusTag.indicator()
-    Column(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.weight(1f), state = listState) {
-            item {
-                if (state.enabled) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClick = onChecks),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Icon(Icons.Filled.Wifi, null, Modifier.size(20.dp), C.Blue)
-                        Text(state.network ?: if (state.statusTag == StatusTag.INACTIVE) "Monitor unavailable" else "No matching Wi-Fi",
-                            Modifier.weight(1f), color = C.Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        if (active != null) StatusBadge("OPEN", C.Cyan, icon = Icons.Filled.LockOpen)
-                        Icon(Icons.Filled.Info, "Network checks", Modifier.size(18.dp), C.Muted)
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        state.frequency?.let { StatusBadge("$it MHz", C.Blue, icon = Icons.Filled.CellTower) }
-                        state.signal?.let { StatusBadge("$it dBm", if (it < -75) C.Amber else C.Green, icon = Icons.Filled.SignalWifi4Bar) }
-                        state.speed?.let { StatusBadge("$it Mbps", C.Cyan, icon = Icons.Filled.Speed) }
-                        state.address?.let { StatusBadge(it, C.Muted, icon = Icons.Filled.Lan) }
-                    }
-                }
-                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f).clickable(onClick = onAdapters)) {
-                        Text(if (active != null) "Sign-in mode" else entry?.adapter?.displayName() ?: "Adapters", color = C.Ink,
-                            fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                        if (entry == null) StatusBadge("${entries.size} enabled", C.Purple)
-                        else SourceBadge(entry.adapter.privateExtension)
-                    }
-                    val on = state.enabled
-                    Button(onClick = { onToggleAutoConnect(!on) },
-                        modifier = Modifier.testTag("auto_connect_switch"),
-                        shape = RoundedCornerShape(7.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (on) C.Button else C.Blue,
-                            contentColor = if (on) C.Ink else Color.Black
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                        Icon(if (on) Icons.Filled.Pause else Icons.Filled.PowerSettingsNew,
-                            null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (on) "Pause" else "Auto-connect")
-                    }
-                }
-                if (entry != null) ModePicker(entry) {
-                    Adapters.save(context, entry.copy(mode = it))
-                    revision++
-                }
-                if (state.enabled || state.statusTag == StatusTag.INACTIVE) {
-                    Surface(shape = RoundedCornerShape(8.dp), color = C.Surface,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, C.Line)) {
-                        Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(state.statusText, Modifier.weight(1f).testTag("status_message"), color = C.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                Icon(symbol, null, Modifier.size(18.dp), tint)
-                            }
-                            if (state.enabled && state.network != null) {
-                                val stage = when (state.statusTag) {
-                                    StatusTag.ONLINE -> 4
-                                    StatusTag.VERIFYING -> 3
-                                    StatusTag.WORKING -> 2
-                                    StatusTag.SIGN_IN -> 1
-                                    else -> 0
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    listOf("Wi-Fi", "Portal", "Sign-in", "Verify", "Online").forEachIndexed { i, name ->
-                                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Box(Modifier.fillMaxWidth().height(5.dp).background(
-                                                when {
-                                                    i == stage -> tint
-                                                    i == 0 -> C.Green
-                                                    else -> C.Line
-                                                }, RoundedCornerShape(2.dp)))
-                                            Text(name, fontSize = 11.sp, color = if (i == stage) tint else C.Muted)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(5.dp))
+    var focused by remember { mutableStateOf<MonitorEvent?>(null) }
+    val matched = remember(query, state.events) {
+        state.events.filter {
+            query.isBlank() || listOf(it.title, it.time, it.detail, it.type.mark().label).any { value ->
+                value.contains(query.trim(), ignoreCase = true)
             }
-            if (compact) stickyHeader {
-                Box(Modifier.background(if (state.amoled) Color.Black else C.Background).padding(vertical = 3.dp)) {
-                    CompactTabBar(AppTab.STATUS, onSelectTab)
+        }
+    }
+    val shown = matched.filter { filter.accepts(it.type) }
+    val checks = state.diagnostics.rows
+    val needsAttention = checks.count { it.color == Diagnostics.WARN || it.color == Diagnostics.BAD }
+    val network = checks.firstOrNull { it.key == "Wi-Fi identity" }
+    val showTips = state.events.isEmpty() || status.extensions.isEmpty()
+    val today = LocalDate.now()
+    val groups = shown.groupBy { it.day }
+    LaunchedEffect(query, filter) {
+        if (query.isNotBlank() || filter != Filter.ALL) list.scrollToItem(1)
+        else list.scrollToItem(0)
+    }
+    Column(Modifier.fillMaxSize().imePadding()) {
+        LazyColumn(Modifier.weight(1f), state = list) {
+            item("summary") {
+                NetworkSummary(status.wifi) {
+                    if (network != null && hasAction(network)) openAction(network) else select(AppTab.DIAGNOSTICS)
+                }
+                HorizontalDivider(color = C.Line)
+                SignInSummary(status, onImport, { select(AppTab.ADAPTERS) }, { select(AppTab.DIAGNOSTICS) }, retry)
+                HorizontalDivider(color = C.Line)
+            }
+            stickyHeader(key = "filters") {
+                Box(Modifier.background(background)) {
+                    if (state.events.isNotEmpty()) Filters(matched, filter) { filter = it }
+                    else SectionHeader(Icons.Filled.MonitorHeart, "Device checks", Modifier.heightIn(min = 46.dp)) {
+                        TextButton(onClick = { select(AppTab.DIAGNOSTICS) }) { Text("View all") }
+                    }
+                }
+            }
+            if (showTips && query.isEmpty() && filter == Filter.ALL) {
+                val selected = checks.filter {
+                    it.key in setOf("Precise location", "Location services", "Notifications", "Battery exemption")
+                }
+                if (state.events.isNotEmpty() && selected.isNotEmpty()) item("checks") {
+                    SectionHeader(Icons.Filled.MonitorHeart, "Device checks", Modifier.heightIn(min = 40.dp))
+                }
+                items(selected, key = { "check/" + it.key }) { row ->
+                    val color = when (row.color) {
+                        Diagnostics.GOOD -> C.Green
+                        Diagnostics.BAD -> C.Red
+                        else -> C.Amber
+                    }
+                    Row(Modifier.fillMaxWidth().clickable { if (hasAction(row)) openAction(row) else select(AppTab.DIAGNOSTICS) }
+                        .heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Icon(diagIcon(row.key), null, Modifier.size(18.dp), C.Blue)
+                        Text(diagLabel(row.key), Modifier.weight(1f), color = C.Ink, fontSize = 14.sp)
+                        StatusBadge(formatDiagValue(row), color, icon = if (row.color == Diagnostics.GOOD) Icons.Filled.CheckCircle else Icons.Filled.Info)
+                    }
+                    HorizontalDivider(color = C.Line)
                 }
             }
             if (shown.isEmpty()) item {
-                Text(if (query.isEmpty()) "No recent activity" else "No matching events",
-                    Modifier.padding(vertical = 14.dp), color = C.Muted)
+                Text(when {
+                    state.events.isEmpty() -> "Connection activity will appear here."
+                    query.isNotEmpty() -> "No matching events"
+                    filter == Filter.ISSUES -> "No recent issues"
+                    else -> "No recent events in this filter"
+                }, Modifier.padding(vertical = 16.dp), color = C.Muted, fontSize = 13.sp)
             }
-            items(shown) { event -> ActivityRow(event, state.density, onLogs) }
-        }
-        PanelDivider()
-        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(query, {
-                query = it
-                scope.launch { listState.scrollToItem(if (compact && query.isNotEmpty()) 1 else 0) }
-            }, Modifier.weight(1f), singleLine = true,
-                shape = RoundedCornerShape(8.dp),
-                leadingIcon = { Icon(Icons.Filled.Search, null, tint = C.Blue) },
-                placeholder = { Text("Search activity", fontSize = 13.sp, color = C.Muted, maxLines = 1) },
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = C.Ink, unfocusedTextColor = C.Ink,
-                    unfocusedContainerColor = C.Surface, unfocusedBorderColor = C.Line),
-                trailingIcon = if (query.isEmpty()) null else ({
-                    IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Clear search") }
-                }))
-            if (state.canRetry) IconButton(onClick = onRetry, modifier = Modifier.testTag("retry_button")) {
-                Icon(Icons.Filled.Refresh, "Retry", tint = C.Blue)
+            groups.forEach { (day, records) ->
+                if (day.isNotBlank()) item("date/$day") {
+                    val date = runCatching { LocalDate.parse(day) }.getOrNull()
+                    val label = when (date) {
+                        today -> "Today"
+                        today.minusDays(1) -> "Yesterday"
+                        else -> date?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT)) ?: day
+                    }
+                    Row(Modifier.fillMaxWidth().background(C.Background).padding(horizontal = 6.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = C.Muted)
+                        Spacer(Modifier.weight(1f))
+                        Text(records.size.toString(), color = C.Muted, fontSize = 12.sp, fontFamily = JetBrainsMonoFontFamily)
+                    }
+                }
+                items(records) { event -> EventRow(event, status.density) { focused = event } }
             }
-            IconButton(onClick = onLogs) { Icon(Icons.Filled.History, "Full logs", tint = C.Amber) }
-            IconButton(onClick = onAdapters) { Icon(Icons.Filled.Extension, "Adapters", tint = C.Purple) }
+        }
+        HorizontalDivider(color = C.Line)
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (state.events.isNotEmpty()) {
+                OutlinedTextField(value = query, onValueChange = { query = it },
+                    modifier = Modifier.weight(1f), singleLine = true, shape = RoundedCornerShape(7.dp),
+                    leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(20.dp), C.Muted) },
+                    placeholder = { Text("Search", color = C.Muted, maxLines = 1) },
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = C.Line,
+                        focusedTextColor = C.Ink, unfocusedTextColor = C.Ink, unfocusedContainerColor = C.SurfaceElevated),
+                    trailingIcon = if (query.isBlank()) null else ({
+                        IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Clear search") }
+                    }))
+            } else {
+                TextButton(onClick = { select(AppTab.ADAPTERS) }, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Filled.Extension, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Extensions")
+                }
+            }
+            if (!wide) {
+                Tool(Icons.Filled.MonitorHeart, "Checks", if (needsAttention > 0) C.Amber else C.Green,
+                    Modifier.testTag("tab_diagnostics"), needsAttention) { select(AppTab.DIAGNOSTICS) }
+                Tool(Icons.Filled.Terminal, "Logs", C.Cyan, Modifier.testTag("tab_logs")) { select(AppTab.LOGS) }
+                if (state.events.isNotEmpty()) Tool(Icons.Filled.Extension, "Extensions", C.Purple,
+                    Modifier.testTag("tab_adapters"), status.extensions.size) { select(AppTab.ADAPTERS) }
+            }
         }
     }
-}
-
-@Composable
-private fun ActivityRow(event: MonitorEvent, density: Int, open: () -> Unit) {
-    val (icon, color) = when (event.type) {
-        EventType.ONLINE -> Icons.Filled.Verified to C.Green
-        EventType.VERIFY -> Icons.Filled.NetworkCheck to C.Cyan
-        EventType.PORTAL -> Icons.Filled.Public to C.Amber
-        EventType.AUTH -> Icons.Filled.LockOpen to C.Blue
-        EventType.WIFI -> Icons.Filled.Wifi to C.Cyan
-        EventType.WARNING -> Icons.Filled.Warning to C.Amber
-        EventType.ERROR -> Icons.Filled.ErrorOutline to C.Red
-        EventType.MONITOR -> Icons.Filled.MonitorHeart to C.Purple
+    focused?.let { event ->
+        val mark = event.type.mark()
+        AlertDialog(onDismissRequest = { focused = null },
+            title = { Text(event.title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusBadge(mark.label, mark.color, icon = mark.icon)
+                    Text("${event.day}  ${event.time}", fontFamily = JetBrainsMonoFontFamily)
+                    if (event.detail.isNotEmpty()) Text(event.detail)
+                }
+            },
+            confirmButton = { TextButton(onClick = { focused = null; select(AppTab.LOGS) }) { Text("Open logs") } },
+            dismissButton = { TextButton(onClick = { focused = null }) { Text("Close") } })
     }
-    Row(Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = (48 + 8 * density).dp).padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(3.dp, 31.dp).background(color, RoundedCornerShape(2.dp)))
-        Text(event.time, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, color = C.Muted)
-        Text(event.title, color = C.Ink, fontSize = 14.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f))
-        StatusBadge(event.type.name, color, icon = icon)
-    }
-    PanelDivider()
 }

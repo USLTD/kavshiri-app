@@ -1,19 +1,31 @@
 package ge.usltd.autoconnect.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ge.usltd.autoconnect.adaptor.LoginMode
 import ge.usltd.autoconnect.Adapters
 import ge.usltd.autoconnect.AdapterEntry
@@ -26,14 +38,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun SourceBadge(privateProfile: Boolean) {
-    if (privateProfile) StatusBadge("Private", C.Purple, icon = Icons.Filled.Lock)
-    else StatusBadge("Built-in", C.Blue, icon = Icons.Filled.Extension)
-}
-
-@Composable
 fun ModePicker(entry: AdapterEntry, select: (LoginMode) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         entry.adapter.modes.forEach { mode ->
             val selected = mode == entry.mode
             val icon = when (mode) {
@@ -41,33 +47,39 @@ fun ModePicker(entry: AdapterEntry, select: (LoginMode) -> Unit) {
                 LoginMode.VISIBLE -> Icons.Filled.Visibility
                 LoginMode.NORMAL -> Icons.Filled.Shield
             }
-            FilterChip(selected = selected, onClick = { select(mode) },
-                label = { Text(mode.label) },
-                leadingIcon = { Icon(icon, null, Modifier.size(16.dp),
-                    if (selected) C.Blue else C.Muted) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = C.Button, selectedLabelColor = C.Blue))
+            val shape = RoundedCornerShape(6.dp)
+            Box(Modifier.weight(if (mode.visibleOnly) 1.35f else 1f)
+                .heightIn(min = 48.dp)
+                .selectable(selected, enabled = entry.adapter.modes.size > 1, role = Role.RadioButton) { select(mode) },
+                contentAlignment = Alignment.Center) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 34.dp)
+                    .background(if (selected) C.tint(C.Blue) else C.Background, shape)
+                    .border(1.dp, if (selected) C.Blue else C.Line, shape)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icon, null, Modifier.size(16.dp), if (selected) C.Blue else C.Muted)
+                    Text(mode.label, fontWeight = FontWeight.SemiBold, color = if (selected) C.Ink else C.Muted,
+                        fontSize = 13.sp, lineHeight = 16.sp)
+                }
+            }
         }
     }
 }
 
+/** Both the dashboard and the manager use this review step. No implicit installation or activation. */
 @Composable
-fun AdapterScreen() {
+fun rememberImportExtension(onInstalled: () -> Unit): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var entries by remember { mutableStateOf(Adapters.entries(context)) }
-    var pending by remember { mutableStateOf<AdapterEntry?>(null) }
-    var message by remember { mutableStateOf<String?>(null) }
-    fun refresh() {
-        entries = Adapters.entries(context)
-        message = null
-    }
+    var proposal by rememberSaveable { mutableStateOf<String?>(null) }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             try {
                 val raw = withContext(Dispatchers.IO) {
                     val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
-                        val buffer = ByteArray(4097)
+                        val buffer = ByteArray(Adapters.MAX_BYTES + 1)
                         var used = 0
                         while (used < buffer.size) {
                             val count = input.read(buffer, used, buffer.size - used)
@@ -76,60 +88,123 @@ fun AdapterScreen() {
                         }
                         buffer.copyOf(used)
                     }
-                    require(bytes.size <= 4096)
+                    require(bytes.size <= Adapters.MAX_BYTES)
                     bytes.decodeToString(throwOnInvalidSequence = true)
                 }
-                Adapters.install(context, raw)
-                refresh()
+                val next = Adapters.parse(raw)
+                if (Adapters.entries(context).any { it.adapter.id() == next.id() }) {
+                    error = "This Wi-Fi network already has an extension. Remove the existing one before replacing it."
+                } else proposal = raw
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                message = "Cannot import. Check the profile format and use a unique Wi-Fi name."
+                error = "Choose a valid Wi-Fi extension JSON file up to 4 KiB."
             }
         }
     }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusBadge("${entries.count { it.enabled }} enabled", C.Green, icon = Icons.Filled.CheckCircle)
+    proposal?.let { raw ->
+        val next = remember(raw) { Adapters.parse(raw) }
+        AlertDialog(onDismissRequest = { proposal = null },
+            title = { Text("Import extension?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    SectionHeader(Icons.Filled.Wifi, next.displayName())
+                    Text(next.portalHost, color = C.Cyan)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        next.modes.forEach { StatusBadge(it.label, C.Blue) }
+                    }
+                    Text("Saved in this app. Enable it after import to allow sign-in.")
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                proposal = null
+                try {
+                    Adapters.install(context, raw)
+                    onInstalled()
+                } catch (e: IllegalArgumentException) {
+                    error = e.message ?: "Import failed."
+                }
+            }) { Text("Import") } },
+            dismissButton = { TextButton(onClick = { proposal = null }) { Text("Cancel") } })
+    }
+    error?.let { message ->
+        AlertDialog(onDismissRequest = { error = null }, title = { Text("Import failed") },
+            text = { Text(message) }, confirmButton = {
+                TextButton(onClick = { error = null }) { Text("Close") }
+            })
+    }
+    return { picker.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+}
+
+@Composable
+fun ExtensionSetup(onImport: () -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        SectionHeader(Icons.Filled.Extension, "No extensions installed")
+        Text("Import a network profile to sign in automatically.", color = C.Muted, style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Button(onClick = onImport, shape = RoundedCornerShape(7.dp), modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(7.dp)) {
+                Icon(Icons.Filled.FileOpen, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Import JSON")
+            }
+            OutlinedButton(onClick = {
+                val url = "https://github.com/USLTD/wifi-autoconnect/releases"
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    android.widget.Toast.makeText(context, "No browser available", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }, shape = RoundedCornerShape(7.dp), modifier = Modifier.weight(1f), contentPadding = PaddingValues(7.dp)) {
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(17.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Downloads")
+            }
+        }
+    }
+}
+
+@Composable
+fun AdapterScreen(entries: List<AdapterEntry>, onImport: () -> Unit) {
+    val context = LocalContext.current
+    var pending by remember { mutableStateOf<AdapterEntry?>(null) }
+    LazyColumn {
+        if (entries.isEmpty()) item { ExtensionSetup(onImport) }
+        else item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                StatusBadge("${entries.count { it.enabled }} of ${entries.size} enabled", C.Cyan, icon = Icons.Filled.Extension)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { picker.launch(arrayOf("application/json", "text/plain")) }) {
+                TextButton(onClick = onImport) {
                     Icon(Icons.Filled.FileOpen, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Import private")
+                    Text("Import JSON")
                 }
             }
-            message?.let { Text(it, color = C.Red) }
+            PanelDivider()
         }
         items(entries, key = { it.adapter.id() }) { entry ->
             val a = entry.adapter
-            PanelCard {
-                SwitchSettingRow(Icons.Filled.Wifi, a.displayName(), entry.enabled, {
-                    Adapters.save(context, entry.copy(enabled = it))
-                    refresh()
-                }, "enabled." + a.id())
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (a.privateExtension) {
-                        SourceBadge(true)
-                        Spacer(Modifier.weight(1f))
-                        IconButton(onClick = { pending = entry }) {
-                            Icon(Icons.Filled.DeleteOutline, "Remove " + a.displayName(), tint = C.Red)
-                        }
-                    } else SourceBadge(false)
-                }
-                ModePicker(entry) {
-                    Adapters.save(context, entry.copy(mode = it))
-                    refresh()
+            SwitchSettingRow(Icons.Filled.Wifi, a.displayName(), entry.enabled, {
+                Adapters.save(context, entry.copy(enabled = it))
+            }, "enabled." + a.id())
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                StatusBadge("Private", C.Purple, icon = Icons.Filled.Lock)
+                Text(a.portalHost, Modifier.weight(1f), color = C.Muted, style = MaterialTheme.typography.bodyMedium)
+                IconButton(onClick = { pending = entry }) {
+                    Icon(Icons.Filled.DeleteOutline, "Remove " + a.displayName(), tint = C.Red)
                 }
             }
+            ModePicker(entry) { Adapters.save(context, entry.copy(mode = it)) }
+            PanelDivider()
         }
     }
     pending?.let { entry ->
         AlertDialog(onDismissRequest = { pending = null },
             title = { Text("Remove " + entry.adapter.displayName() + "?") },
+            text = { Text("This also removes its saved sign-in mode.") },
             confirmButton = { TextButton(onClick = {
                 Adapters.remove(context, entry.adapter)
                 pending = null
-                refresh()
             }) { Text("Remove", color = C.Red) } },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } })
     }
@@ -168,7 +243,7 @@ fun SettingsScreen(
         }
         item {
             TextButton(onClick = androidSettings) {
-                Icon(Icons.Filled.OpenInNew, null, Modifier.size(18.dp))
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text("Android app settings")
             }

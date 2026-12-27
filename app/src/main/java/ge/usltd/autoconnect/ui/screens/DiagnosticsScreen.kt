@@ -199,7 +199,7 @@ fun DiagnosticsScreen(
     }
 }
 
-private fun formatDiagValue(r: Diagnostics.Row): String = when (r.key) {
+internal fun formatDiagValue(r: Diagnostics.Row): String = when (r.key) {
     "Background location" -> when {
         r.value.startsWith("Optional") -> "Optional"
         r.value.startsWith("Required") -> "Missing"
@@ -213,7 +213,7 @@ private fun formatDiagValue(r: Diagnostics.Row): String = when (r.key) {
     else -> r.value
 }
 
-private fun diagLabel(key: String): String = when (key) {
+internal fun diagLabel(key: String): String = when (key) {
     "Precise location" -> "Location permission"
     "Background location" -> "Background location"
     "Battery exemption" -> "Battery optimization exemption"
@@ -227,7 +227,7 @@ private fun diagLabel(key: String): String = when (key) {
     else -> key
 }
 
-private fun diagIcon(key: String): ImageVector = when (key) {
+internal fun diagIcon(key: String): ImageVector = when (key) {
     "Precise location", "Location services", "Background location" -> Icons.Filled.LocationOn
     "Notifications", "App notifications permission" -> Icons.Filled.Notifications
     "Battery exemption", "Battery saver", "Xiaomi battery" -> Icons.Filled.BatteryChargingFull

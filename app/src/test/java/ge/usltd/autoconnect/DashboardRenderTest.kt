@@ -10,6 +10,10 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import ge.usltd.autoconnect.ui.*
 import ge.usltd.autoconnect.ui.theme.WifiAutoConnectorTheme
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertEquals
+import ge.usltd.autoconnect.adaptor.LoginMode
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,26 +27,69 @@ import org.robolectric.annotation.GraphicsMode
 class DashboardRenderTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun pausedDashboardHasReadableText() = checkScreen(false)
+    private val profile get() = File("../extensions/tbilisi-loves-you.json").readText()
+
+    @Test fun privateOnlyLifecycle() {
+        val c = compose.activity
+        val prefs = State.prefs(c)
+        prefs.edit().putBoolean("enabled", true).putBoolean("fastAuthorized", true)
+            .putBoolean("adapter.enabled.ge.tbilisi.loves-you", true).apply()
+        Adapters.reconcile(c)
+        assertTrue(Adapters.entries(c).isEmpty())
+        assertFalse(prefs.getBoolean("enabled", true))
+        assertNull(Adapters.match(c, "Tbilisi Loves You", true))
+        Adapters.install(c, profile)
+        assertFalse(Adapters.entries(c).single().enabled)
+        assertTrue(runCatching { Adapters.install(c, profile) }.isFailure)
+        assertNull(Adapters.match(c, "Tbilisi Loves You", true))
+        val entry = Adapters.entries(c).single()
+        Adapters.save(c, entry.copy(enabled = true, mode = LoginMode.VISIBLE))
+        assertEquals(LoginMode.VISIBLE, Adapters.match(c, "Tbilisi Loves You", true)?.mode)
+        assertNull(Adapters.match(c, "Tbilisi Loves You", false))
+        prefs.edit().putBoolean("enabled", true).apply()
+        Adapters.remove(c, entry.adapter)
+        assertFalse(prefs.getBoolean("enabled", true))
+        assertTrue(Adapters.entries(c).isEmpty())
+        Adapters.install(c, profile)
+        assertEquals(LoginMode.NORMAL, Adapters.entries(c).single().mode)
+        assertFalse(Adapters.anyEnabled(c))
+    }
+
+    @Test fun onlineDashboardHasReadableText() = checkScreen(true)
 
     @Test
     @Config(qualifiers = "w360dp-h800dp-xhdpi")
-    fun onlineDashboardHasReadableText() = checkScreen(true)
+    fun noBundledProfiles() = checkScreen(false)
 
     private fun checkScreen(online: Boolean) {
-        val status = if (online) StatusUiState(enabled = true, network = "Tbilisi Loves You",
+        val status = if (online) StatusUiState(enabled = true,
+            extensions = listOf(AdapterEntry(Adapters.parse(profile), true, LoginMode.NORMAL)),
             statusTag = StatusTag.ONLINE, statusText = "Connected — Android validated",
-            signal = -57, frequency = 5180, speed = 866, address = "192.168.1.42")
-        else StatusUiState()
+            wifi = WifiSnapshot(InternetState.VALIDATED, "Tbilisi Loves You", true, 5180, -57, 866, "192.168.1.42"))
+        else StatusUiState(wifi = WifiSnapshot(InternetState.DISCONNECTED))
+        val events = if (online) listOf(
+            MonitorEvent("13:51:08", "Internet validated", EventType.ONLINE, "Android validated"),
+            MonitorEvent("13:51:07", "HTTPS 204", EventType.ONLINE, "5.76 s after Continue"),
+            MonitorEvent("13:51:02", "Sign-in started", EventType.AUTH, "Normal"),
+            MonitorEvent("13:51:01", "Portal detected", EventType.PORTAL, "Cambium"),
+            MonitorEvent("13:51:00", "Wi-Fi connected", EventType.WIFI),
+            MonitorEvent("13:47:21", "Wi-Fi disconnected", EventType.WIFI),
+            MonitorEvent("13:47:14", "Retry cooldown", EventType.WARNING),
+            MonitorEvent("13:47:12", "Portal page failed", EventType.ERROR),
+            MonitorEvent("13:47:09", "Sign-in started", EventType.AUTH),
+            MonitorEvent("13:47:05", "Wi-Fi connected", EventType.WIFI),
+            MonitorEvent("13:46:58", "Monitor started", EventType.MONITOR)
+        ).map { it.copy(day = java.time.LocalDate.now().toString()) } else emptyList()
+        val diagnostics = DiagnosticsUiState(rows = listOf(
+            Diagnostics.Row("Precise location", "Granted", Diagnostics.GOOD),
+            Diagnostics.Row("Location services", "On", Diagnostics.GOOD),
+            Diagnostics.Row("Notifications", "Allowed", Diagnostics.GOOD),
+            Diagnostics.Row("Battery exemption", "Not granted", Diagnostics.WARN)
+        ))
         compose.setContent {
             WifiAutoConnectorTheme {
                 AppShell(
-                    state = MainUiState(status = status, updates = UpdatesUiState(installedLabel = "1.8.0-dev"), events = listOf(
-                        MonitorEvent("08:32:25", "Monitor stopped", EventType.MONITOR),
-                        MonitorEvent("08:32:21", "Wi-Fi network lost", EventType.WIFI),
-                        MonitorEvent("08:31:23", "Authentication started", EventType.AUTH),
-                        MonitorEvent("08:31:22", "Portal detected", EventType.PORTAL)
-                    )),
+                    state = MainUiState(status = status, events = events, diagnostics = diagnostics),
                     onSelectTab = {}, onOpenSettings = {}, onToggleAutoConnect = {},
                     onRetry = {}, onToggleBackgroundLogin = {}, onToggleStartOnBoot = {},
                     onToggleDiagnosticsFilter = {}, hasDiagnosticAction = { false },
@@ -60,12 +107,13 @@ class DashboardRenderTest {
                 view.draw(Canvas(it))
             }
         }
-        val preview = File("build/reports", if (online) "online.png" else "paused.png")
+        val preview = File("build/reports", if (online) "online.png" else "setup.png")
         preview.parentFile?.mkdirs()
         preview.outputStream().use {
             Bitmap.createScaledBitmap(bitmap, bitmap.width / 2, bitmap.height / 2, true).compress(Bitmap.CompressFormat.PNG, 100, it)
         }
-        val labels = listOf("Wi-Fi AutoConnector", "Tbilisi Loves You", "Monitor stopped")
+        val labels = if (online) listOf("AutoConnector", "Tbilisi Loves You", "Internet validated")
+            else listOf("AutoConnector", "No extensions installed", "No Wi-Fi connection")
         for (label in labels) {
             val bounds = compose.onNodeWithText(label, useUnmergedTree = true)
                 .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
@@ -77,7 +125,16 @@ class DashboardRenderTest {
             }
             assertTrue("No light foreground for $label ($ink pixels)", ink > 20)
         }
-        compose.onNode(hasSetTextAction()).performTextInput("offline")
-        compose.onNodeWithText("No matching events").assertIsDisplayed()
+        if (online) {
+            compose.onNodeWithText("Issues").performClick()
+            compose.onNodeWithText("Portal page failed").assertIsDisplayed()
+            compose.onNodeWithText("Internet validated").assertDoesNotExist()
+            compose.onNode(hasSetTextAction()).performTextInput("offline")
+            compose.onNodeWithText("No matching events").assertIsDisplayed()
+        } else {
+            compose.onNodeWithText("Tbilisi Loves You").assertDoesNotExist()
+            compose.onNodeWithTag("auto_connect_switch").assertDoesNotExist()
+            compose.onNodeWithText("Import JSON").assertIsDisplayed()
+        }
     }
 }

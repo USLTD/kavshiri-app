@@ -139,7 +139,7 @@ internal class LoginEngine(
     private fun matches(c: NetworkCapabilities?): Boolean {
         val a = match(c) ?: return false
         val current = adaptor
-        return current == null || current.id() == a.id()
+        return current == null || (current.id() == a.id() && current.portalHost == a.portalHost)
     }
 
     private fun cap(c: NetworkCapabilities?, capability: Int): Boolean =

@@ -19,7 +19,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
-import ge.usltd.autoconnect.adaptor.AdaptorRegistry
 import ge.usltd.autoconnect.adaptor.PortalAdaptor
 
 class MonitorService : Service() {
@@ -65,7 +64,7 @@ class MonitorService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
-        if (STOP == action || !prefs.getBoolean("enabled", false)) {
+        if (STOP == action || !prefs.getBoolean("enabled", false) || !Adapters.anyEnabled(this)) {
             prefs.edit().putBoolean("enabled", false).putString("status", "Disabled").apply()
             stopSelf()
             return START_NOT_STICKY
@@ -91,7 +90,7 @@ class MonitorService : Service() {
                 )
                 alive = true
                 instance = this
-                log("Monitor started — adaptor API v${PortalAdaptor.API_VERSION}; ${AdaptorRegistry.displayNames()}")
+                log("Monitor started — adaptor API v${PortalAdaptor.API_VERSION}; ${Adapters.entries(this).count { it.enabled }} active extensions")
                 Diagnostics.snapshot(this, "Service start")
                 val cb = object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
                     override fun onAvailable(n: Network) {
@@ -230,7 +229,8 @@ class MonitorService : Service() {
 
     private fun evaluate() {
         if (closed || !alive) return
-        if (!prefs.getBoolean("enabled", false)) {
+        if (!prefs.getBoolean("enabled", false) || !Adapters.anyEnabled(this)) {
+            cancel("Monitoring paused")
             stopSelf()
             return
         }
@@ -503,21 +503,16 @@ class MonitorService : Service() {
             c != null && c.hasCapability(capability)
 
 
-        fun currentWifi(): WifiInfo? {
-            val service = instance ?: return null
-            return service.networks[service.selected]?.transportInfo as? WifiInfo
+        fun extensionsChanged() {
+            val service = instance ?: return
+            service.ui.post { service.evaluate() }
         }
 
-        fun currentAddress(): String? {
-            val service = instance ?: return null
-            val network = service.selected ?: return null
-            return service.cm.getLinkProperties(network)?.linkAddresses
-                ?.firstOrNull { it.address is java.net.Inet4Address }?.address?.hostAddress
-        }
+        fun currentNetwork(): Network? = instance?.selected
 
-        fun currentAdapterName(): String? {
-            val service = instance ?: return null
-            return service.entry(service.networks[service.selected])?.adapter?.displayName()
+        fun retrySeconds(): Long {
+            val s = instance ?: return 0
+            return if (s.failures == 0) 0 else ((s.nextAttempt - SystemClock.elapsedRealtime() + 999L) / 1000L).coerceAtLeast(0)
         }
 
         // Called only by the resumed, focused dashboard. Never launch activities from background.

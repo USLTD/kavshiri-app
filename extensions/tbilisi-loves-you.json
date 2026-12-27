@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "protocol": "cambium",
+  "ssid": "Tbilisi Loves You",
+  "portalHost": "delta-comm.connect",
+  "modes": [
+    "normal",
+    "fast",
+    "visible"
+  ]
+}

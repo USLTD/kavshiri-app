@@ -2,7 +2,7 @@ package ge.usltd.autoconnect.ui
 
 enum class EventType { ONLINE, VERIFY, PORTAL, AUTH, WIFI, WARNING, ERROR, MONITOR }
 
-data class MonitorEvent(val time: String, val title: String, val type: EventType)
+data class MonitorEvent(val time: String, val title: String, val type: EventType, val detail: String = "", val day: String = "")
 
 private val line = Regex("""^\d{4}-\d\d-\d\d (\d\d:\d\d:\d\d)\.\d{3} [+-]\d{4} \[\d+] (?:\[attempt \d+ observed=\d+] )?(.+)$""")
 
@@ -29,5 +29,19 @@ fun recentEvents(log: String): List<MonitorEvent> =
                 title == "Manual retry requested" -> EventType.MONITOR
             else -> return@mapNotNull null
         }
-        MonitorEvent(time, title.substringBefore(" — adaptor API").take(100), type)
+        val (summary, detail) = when {
+            title.startsWith("Connected — waiting") -> "Checking internet access" to "Waiting for Android"
+            title.startsWith("Connected —") -> "Internet validated" to title.substringAfter(" — ")
+            title.startsWith("HTTPS 204;") -> "HTTPS 204" to title.substringAfter("; ")
+            title.startsWith("Fresh portal redirect") -> "Portal detected" to title.substringAfter("protocol=", "")
+            title.startsWith("Wi-Fi network available") -> "Wi-Fi connected" to ""
+            title.startsWith("Wi-Fi network lost") -> "Wi-Fi disconnected" to ""
+            title.startsWith("Monitor started") -> "Monitor started" to ""
+            title.startsWith("Authenticating") -> "Sign-in started" to title.substringAfter(" — ", "").trimEnd('…').replaceFirstChar { it.uppercase() }
+            title.startsWith("Captive portal —") -> "Captive portal" to title.substringAfter(" — ").replaceFirstChar { it.uppercase() }
+            title.startsWith("Main page error") -> "Portal page failed" to title.substringAfter(": ", "")
+            title.startsWith("Monitor start failed") -> "Monitor failed to start" to "Open Checks"
+            else -> title.take(100) to ""
+        }
+        MonitorEvent(time, summary, type, detail, raw.take(10))
     }.take(30).toList()

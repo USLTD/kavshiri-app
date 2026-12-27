@@ -9,6 +9,10 @@ class BootReceiver : BroadcastReceiver() {
         if (Intent.ACTION_BOOT_COMPLETED != i.action) return
         val p = State.prefs(c)
         if (!p.getBoolean("enabled", false) || !p.getBoolean("boot", false)) return
+        if (!Adapters.anyEnabled(c)) {
+            Adapters.reconcile(c)
+            return
+        }
         if (!State.fine(c) || !State.background(c) || !State.location(c)) {
             State.log(c, "Boot start skipped: location permission/settings missing")
             return
