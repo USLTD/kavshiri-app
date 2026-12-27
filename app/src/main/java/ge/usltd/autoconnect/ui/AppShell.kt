@@ -126,7 +126,7 @@ fun AppShell(
             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
         ) {
             Column(Modifier.fillMaxWidth().fillMaxHeight(0.88f).padding(horizontal = 12.dp)) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (tab == Panel.SETTINGS) Icons.Filled.Tune else Icons.Filled.SystemUpdate,
                         null, Modifier.size(21.dp), AutoConnectColors.Blue)
                     Spacer(Modifier.width(8.dp))
@@ -251,7 +251,7 @@ fun AppShell(
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 AppHeader(state = state, onSelectTab = { panel = it })
-                CompactTabBar(
+                if (state.activeTab != AppTab.STATUS) CompactTabBar(
                     activeTab = state.activeTab,
                     onSelectTab = onSelectTab
                 )
@@ -286,8 +286,8 @@ private fun AppHeader(
         Icon(Icons.Filled.Wifi, null, Modifier.size(23.dp), AutoConnectColors.Blue)
         Spacer(Modifier.width(7.dp))
         Column(Modifier.weight(1f)) {
-            Text("AutoConnector", fontWeight = FontWeight.Bold, fontSize = 16.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Wi-Fi AutoConnector", color = AutoConnectColors.Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                maxLines = 2, lineHeight = 17.sp, overflow = TextOverflow.Ellipsis)
             Text(state.updates.installedLabel, style = MaterialTheme.typography.labelSmall,
                 color = AutoConnectColors.Blue, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -312,13 +312,14 @@ private fun AppHeader(
 }
 
 @Composable
-private fun CompactTabBar(
+internal fun CompactTabBar(
     activeTab: AppTab,
     onSelectTab: (AppTab) -> Unit
 ) {
+    val inline = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 390 && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.05f
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         APP_TABS.forEach { item ->
             val selected = activeTab == item.tab
@@ -336,31 +337,28 @@ private fun CompactTabBar(
                     color = if (selected) AutoConnectColors.Blue else AutoConnectColors.Line
                 )
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                        contentDescription = null,
-                        tint = when (item.tab) {
-                            AppTab.DIAGNOSTICS -> AutoConnectColors.Green
-                            AppTab.LOGS -> AutoConnectColors.Amber
-                            AppTab.ADAPTERS -> AutoConnectColors.Purple
-                            else -> AutoConnectColors.Blue
-                        },
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(item.labelRes),
-                        style = MaterialTheme.typography.labelSmall,
+                val tint = when (item.tab) {
+                    AppTab.DIAGNOSTICS -> AutoConnectColors.Green
+                    AppTab.LOGS -> AutoConnectColors.Amber
+                    AppTab.ADAPTERS -> AutoConnectColors.Purple
+                    else -> AutoConnectColors.Blue
+                }
+                val glyph: @Composable () -> Unit = {
+                    Icon(if (selected) item.selectedIcon else item.unselectedIcon,
+                        null, Modifier.size(16.dp), tint)
+                }
+                val label: @Composable () -> Unit = {
+                    Text(stringResource(item.labelRes), fontSize = 12.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) AutoConnectColors.Blue else AutoConnectColors.Muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                        color = if (selected) AutoConnectColors.Ink else AutoConnectColors.Muted)
+                }
+                if (inline) Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    glyph()
+                    Spacer(Modifier.width(4.dp))
+                    label()
+                } else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    glyph()
+                    label()
                 }
             }
         }
@@ -395,6 +393,7 @@ private fun TabContent(
             AppTab.STATUS -> StatusScreen(
                 state = state.status,
                 events = state.events,
+                onSelectTab = onSelectTab,
                 onLogs = { onSelectTab(AppTab.LOGS) },
                 onChecks = { onSelectTab(AppTab.DIAGNOSTICS) },
                 onToggleAutoConnect = onToggleAutoConnect,
