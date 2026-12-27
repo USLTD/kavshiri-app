@@ -1,36 +1,49 @@
-# Wi-Fi AutoConnector
+# Kavshiri · კავშირი
 
-Android 12+ utility for signing in to supported open Wi-Fi networks after Android connects. The bundled adapter recognizes **Tbilisi Loves You** on the supported Cambium portal. Other portals, including Cisco WebAuth, may require manual sign-in.
+An Android 12+ Wi-Fi monitor with private Kotlin extensions, a searchable activity feed and a local portal recorder. Android joins the network. Kavshiri can handle sign-in for an open network you explicitly enable.
 
-[Download builds](https://github.com/USLTD/wifi-autoconnect/releases) · [Build status](https://github.com/USLTD/wifi-autoconnect/actions/workflows/release.yml) · [Private extensions](docs/adaptors.md) · [Google Stitch design brief](docs/Google-Stitch.md)
+[Download Kavshiri](https://github.com/USLTD/kavshiri-app/releases) · [Extensions](https://github.com/USLTD/kavshiri-extensions) · [Builds](https://github.com/USLTD/kavshiri-app/actions) · [Extension API](docs/adaptors.md) · [Design brief](docs/Google-Stitch.md)
+
+<p>
+  <img src="docs/setup.png" width="28%" alt="First launch with no extensions and a portal capture shortcut">
+  <img src="docs/dashboard.png" width="30%" alt="Wi-Fi summary, modes and activity for a sample connection">
+  <img src="docs/extensions.png" width="30%" alt="Installed private APK with extension-provided modes">
+</p>
+
+Native screenshots with sample data · [320 dp layout](docs/narrow.png)
 
 ## Get connected
 
-1. Install the **wifi-autoconnector** APK. The two portal utilities are optional.
-2. Open **Adapters**, enable the matching adapter and select one of its modes. Normal uses the provider’s timing. Visible only keeps sign-in in the foreground. The bundled adapter also offers Fast with Normal fallback.
-3. In **Status**, enable Auto-connect. Allow precise location and turn on Location so Android can expose the Wi-Fi name. Allow notifications to see the monitor and its Stop action.
-4. Join the supported open network. Check **Status** for validation or Retry. A portal response alone does not confirm internet access.
+1. Install the **kavshiri** APK from Releases. This is a fresh installation using `ge.usltd.kavshiri`. If an older Wi-Fi utility is monitoring the same network, turn it off first.
+2. Open **Browse**. Choose an extension, download it and review the network, portal host, package and signing certificate. You can also use **Import APK** with a local file.
+3. Choose **Trust & install**. Open **Extensions**, enable the switch and select a mode. Every extension supplies its own modes. New installations and updates start disabled.
+4. Return to the dashboard and tap **Start**. Grant precise location and turn on Location so Android can identify the Wi-Fi network. Allow notifications for the Stop action.
+5. Join the matching open network. The network badge shows Android’s validation state. Sign-in progress and retries appear when needed. Tap **Auto on** to pause.
 
-The gear opens **Settings**. Background sign-in and start on boot are independent. Boot monitoring may require **Allow all the time** in Android location permissions and autostart access on some devices.
+Kavshiri ships with **zero extensions**. No network profile is preselected. You can inspect Wi-Fi, run device checks and record a portal straight away. A private installation saves the APK inside Kavshiri. It runs with Kavshiri’s permissions, so approve only code you trust.
 
-## Updates
+## Dashboard
 
-Tap the download icon beside Settings to check GitHub Releases. Include pre-releases is on by default. Review the release notes and download the APK. The app checks the file size, SHA-256, package, version code and signing certificate before opening the Android installer. If prompted, allow installation from this app and tap Install again.
+- Tap the network to open Android Wi-Fi settings. Available measurements include band, signal, link speed and local IPv4 address.
+- Search recent events by time or message. Filter All, Wi-Fi, Sign-in or Issues. Tap a row for details and the full log.
+- **Checks** highlights network, permission and battery conditions. **Logs** supports live follow, history, snapshots, copy and export.
+- **Settings** includes density, AMOLED black, background sign-in, boot behavior and pre-releases. Boot monitoring may require background location and manufacturer autostart permission.
+- **Updates** is immediately before Settings. The updater checks the app package, version, size, SHA-256 and signing certificate before Android confirms installation. Extension downloads are managed separately.
 
-Keep the signing key consistent across upgrades. Debug APKs use a local debug key and cannot replace a CI-signed installation.
+## Portal capture
 
-## Troubleshooting
+Open **Logs → Portal capture**. On a fresh dashboard the same action appears below Device checks. Pause monitoring when prompted, join an open Wi-Fi network awaiting sign-in, then tap **Capture**. Interact with the portal in the app. Choose **Finish**, then **Save JSONL** or **Copy log**. Tap **Start** on the dashboard when you want monitoring again.
 
-- **Checks** shows relevant network, permission, battery and device conditions. Select All to inspect every check.
-- **Logs** supports live follow, history, snapshots, copying and export. Review exported logs for network identifiers before sharing.
-- [Portal Test](portal-test/README.md) and [Portal Capture](portal-capture/README.md) are separate diagnostic apps. Keep captures private because they may contain session data.
+The recorder keeps one private file up to 16 MiB. It records network state, page origins, request methods, timing and errors. It leaves out URL paths, query values, form contents, cookies, response bodies and raw HTML. The file can still identify a network. Review it before sharing. Leaving capture stops recording and releases the Wi-Fi binding.
 
 ## Build and test
 
-The main app uses Kotlin, Jetpack Compose and Gradle. Use JDK 21 and the Android SDK with platform 36. From the repository root run
+Use JDK 21 and Android SDK 36. From the repository root run
 
 ```sh
 java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The debug APK is in `app/build/outputs/apk/debug/`. GitHub Actions runs unit and version tests, builds and verifies all three signed APKs and publishes release notes, `latest.json` and `SHA256SUMS.txt`. Branch pushes produce development pre-releases. Stable releases use a `vMAJOR.MINOR.PATCH` tag. See [signing](ci/signing.md).
+The native UI tests use sample data at 320, 360 and 412 dp. The device workflow downloads a checksum-pinned APK into the test package only. The release job publishes one signed APK, `latest.json` and `SHA256SUMS.txt`. Branch builds are development pre-releases. Stable builds use a `vMAJOR.MINOR.PATCH` tag.
+
+[Release signing](ci/signing.md) · [Extension source and publishing](https://github.com/USLTD/kavshiri-extensions)

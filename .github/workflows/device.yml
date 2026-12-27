@@ -1,0 +1,50 @@
+name: Android device checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/device.yml'
+      - 'app/src/androidTest/**'
+      - 'app/src/main/**/PrivateApks.kt'
+      - 'app/src/main/**/Adapters.kt'
+      - 'app/src/main/**/adaptor/**'
+      - 'app/src/main/**/capture/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Verify pinned private APK fixture
+        run: |
+          mkdir -p app/src/androidTest/assets
+          curl --fail --silent --show-error --retry 3 -o app/src/androidTest/assets/sample.apk https://raw.githubusercontent.com/USLTD/kavshiri-extensions/c7dd51a2cae6e20380c4f31fd0e9f690b3c5bf07/apk/tbilisi-2.apk
+          echo '492a5624a74319b52c52134335b6aa70bd359dcb83d5de2e67b31b31edfee618  app/src/androidTest/assets/sample.apk' | sha256sum -c -
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: device-reports
+          path: app/build/reports/androidTests
+          retention-days: 5

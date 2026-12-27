@@ -7,11 +7,11 @@ app=kavshiri
 : "${ANDROID_KEYSTORE_PASSWORD:?Missing signing secret}"
 : "${ANDROID_KEY_ALIAS:?Missing signing secret}"
 : "${ANDROID_KEY_PASSWORD:?Missing signing secret}"
-  export APP_VERSION_CODE="$VERSION_CODE" APP_VERSION_NAME="$RELEASE_VERSION"
-  env -u ANDROID_KEYSTORE_BASE64 -u ANDROID_KEYSTORE_PASSWORD -u ANDROID_KEY_ALIAS -u ANDROID_KEY_PASSWORD \
+export APP_VERSION_CODE="$VERSION_CODE" APP_VERSION_NAME="$RELEASE_VERSION"
+env -u ANDROID_KEYSTORE_BASE64 -u ANDROID_KEYSTORE_PASSWORD -u ANDROID_KEY_ALIAS -u ANDROID_KEY_PASSWORD \
     java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:assembleRelease
 umask 077
-ANDROID_KEYSTORE=$(mktemp "$RUNNER_TEMP/wifi-signing.XXXXXX")
+ANDROID_KEYSTORE=$(mktemp "$RUNNER_TEMP/kavshiri-signing.XXXXXX")
 trap 'rm -f "$ANDROID_KEYSTORE"' EXIT
 printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE"
 unset ANDROID_KEYSTORE_BASE64

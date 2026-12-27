@@ -26,6 +26,14 @@ jobs:
           for f in ci/*.sh; do bash -n "$f"; done
       - name: Test host, extensions and native screens
         run: bash ci/test-adaptors.sh
+      - name: Save sample screens
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-screens
+          path: app/build/reports/*.png
+          if-no-files-found: ignore
+          retention-days: 5
       - name: Test versioning
         run: bash ci/test-version.sh
       - id: version

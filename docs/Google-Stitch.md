@@ -1,38 +1,23 @@
-# Wi-Fi AutoConnector · Android design exploration
+# Kavshiri · Android design brief
 
-Design three distinct, production-ready versions of the same native Kotlin and Jetpack Compose app. A user opens it in a busy public place to answer three questions in seconds. Am I online? Which adapter applies? What do I need to fix?
+Design three variants of a native Kotlin and Jetpack Compose Wi-Fi dashboard. A user should see their network, internet state and next action at a glance. Take inspiration from TBS Flights for dense rows, square controls, aligned time columns, thin separators and colored status badges. Keep all content specific to Wi-Fi.
 
-Use the compact operational style of TBS Flights. Carry over its color-coded states, square action buttons, thin separators and aligned numbers. Keep the content entirely about Wi-Fi.
+## Visual system
 
-## Compare three versions
+- Primary frame 412 × 892 dp. Also show 360 dp, 320 dp, landscape and enlarged text. Support true AMOLED black and dark charcoal #0B1017.
+- Use #121B26 for surfaces, #2B394B for dividers and #EFF5FC for text. Secondary values use #9EADBF. Actions use blue #56AEFF, success teal #42C8A4, pending amber #FFC857, error coral #FF6174, extensions violet #B69AFF and Wi-Fi cyan #69D4FF.
+- Pair each status with a recognizable icon and a short word. Keep the icon square and centered at 18–22 dp inside a 48 dp touch target. Use consistent badges, 10 dp gutters, 4–8 dp gaps and small corner radii. Inter or Roboto for labels, tabular figures for time, JetBrains Mono for log details.
+- Use one header with the Wi-Fi mark, Kavshiri, Start or a power badge labeled Auto on when available, then **Updates immediately before Settings**. Use a phone download icon followed by sliders. Avoid repeated navigation, giant cards, gradients, decorative illustrations, unlabeled empty rows and large explanatory blocks.
 
-Create three **412 × 892 dp** Status screens side by side using exactly the same sample data. Then create an Adapters screen and a Settings screen for each version. Label versions outside the phone frames.
+## Required states
 
-- **A · Instrument panel** — A two-line network row with a right-aligned state badge. Use thin dividers and a single aligned value column. Place the auto-connect switch directly below the network. Show adapter and recent checks as compact rows.
-- **B · Network first** — Make the network name and its matching adapter one compact group. Put the mode chips directly under the provider. Keep a persistent retry action beside the failure state. Use color only on icons, state badges and selected controls.
-- **C · Event first** — Put the latest transition and its time above a short chronological log. Pin the connection state and auto-connect control above it. Use a slim colored line to connect events. Keep adapters one tap away.
+1. **First run** has zero installed extensions. Show network state, Browse, Import APK, actionable device checks and Portal capture. Hide Start and mode selectors. Do not preinstall or suggest a default network.
+2. **Extensions** shows installed private APKs, version, host, switch, mode choices and removal. Browse shows the remote catalog. Trust review shows Wi-Fi name, host, package, signer SHA-256 and a concise explanation of code access. Every installation starts disabled.
+3. **Connected** assumes the user installed Tbilisi Loves You. Show Online, 5 GHz, −57 dBm, 866 Mbps and 192.168.1.42. Show delta-comm.connect with a Background badge. The example extension offers Normal, Fast and Visible only. Another extension can supply completely different modes. Keep these controls extension-specific.
+4. **Activity** uses a sticky row of filter counts for All, Wi-Fi, Sign-in and Issues. Align times, event messages, short details and right-side badges. Show 13:51:08 Internet validated, 13:51:07 HTTPS 204 with 5.76 s after Continue, and 13:51:02 Sign-in started. Put search and shortcuts to Checks, Logs and Extensions within thumb reach.
+5. **Checks and Logs** include actionable permission and battery status, network validation, follow, history, copy, export, snapshots and clear. **Portal capture** opens inside Kavshiri with a recording badge, live portal, Finish, Save JSONL and Copy log. No separate tester or capture app.
+6. **Settings** is an in-app sheet with activity density, AMOLED black, background sign-in, start on boot and pre-releases. **Updates** is an adjacent sheet with installed version, changelog, check, download, verification, install and retry.
 
-Each version must change the layout and scan order. Preserve the same actions and terminology across all three.
+## Compare versions
 
-## Shared controls
-
-- Top bar with a small Wi-Fi symbol, Wi-Fi AutoConnector, compact version underneath, then **Updates immediately before Settings** at the right edge. Use download and gear icons with equal square backgrounds. Mark an available update with a small colored dot and an accessible description.
-- Four compact destinations in this order — Status, Checks, Logs, Adapters. Use Wi-Fi, pulse, terminal and extension icons. Use a rail on wide screens.
-- Settings and Updates open inside the app. Back returns to the dashboard. Only an explicit Android app settings link opens system settings.
-- Keep icons 18–22 dp in square bounds with centered aspect fit. Use 48 dp interactive targets. Use the same badge height, baseline and padding everywhere. Add text or a symbol to every color-coded state.
-- Use Inter or Roboto, 14–16 sp primary, 12–13 sp secondary, tabular numbers and JetBrains Mono for logs. Use 8–12 dp gutters, 4–8 dp gaps, 8 dp radii. Preserve Android safe areas.
-- Dark background #0B1017, surface #121B26, tile #192433, divider #2B394B, text #EFF5FC, muted #9EADBF. Blue #56AEFF for actions, teal #42C8A4 online, amber #FFC857 pending, coral #FF7585 failure, violet #C5A4FF extensions.
-- Avoid decorative hero panels, oversized icons, gradients, repeated headings, explanatory paragraphs, empty metrics and emoji. Never show an unknown value as successful.
-
-## Sample data and interactions
-
-1. **Status** — Tbilisi Loves You, open Wi-Fi, auto-connect on, Normal, sign-in required, Android validation pending. Show Retry when eligible. Provide alternate frames for disabled, waiting for supported Wi-Fi, missing location access, verifying, and validated online. Separate portal response from actual internet validation.
-2. **Adapters** — Built-in Tbilisi Loves You enabled with Normal, Fast and Visible only choices. Sample private Guest Wi-Fi disabled with Visible only as its sole mode. Each adapter supplies its own mode list. Never show a global mode selector. Show source badges and independent switches. Provide Import private, invalid or duplicate file feedback, imported but disabled state and confirmation before removal. Built-in adapters cannot be removed. Private profiles live inside this app.
-3. **Settings** — Background sign-in, Start on boot, Include pre-releases, Android app settings. Show the permission path when boot monitoring needs background location. Visible only takes precedence over background sign-in.
-4. **Checks** — Relevant / All filter. Precise location allowed, location services on, Wi-Fi validation pending, Private DNS automatic, battery restricted. Show a chevron only when an action exists.
-5. **Logs** — Live / Paused / History badge. Follow, Copy, Export, Snapshot, Clear with confirmation. Older, Newer, Latest for history. Example lines at 17:42:03 Wi-Fi detected, 17:42:05 Sign-in started, 17:42:10 Validation pending. Use sanitized examples.
-6. **Updates** — Installed and available version, pre-release preference, release notes, check, download progress at 62%, verified install action, offline retry and failed verification. Installation requires Android confirmation.
-
-## Output
-
-After the comparison, develop the strongest version into a linked six-screen flow including the error and empty states. Include a component sheet for buttons, colored icons, badges, mode chips, log lines and switches. Show the winning Status and Adapters layouts at 320 dp, 360 dp, 412 dp and landscape. Test long SSIDs and 150% font size. Wrap chips and allow vertical scrolling before shrinking text or clipping actions. Use realistic UI text only inside frames.
+Present three 412 dp dashboards side by side using the same data. In A, put connectivity and measurements first. In B, prioritize the event history with a collapsible network summary. In C, put the most useful action next to the current problem. Develop the strongest version into a linked flow from empty through private installation, activation, waiting, sign-in, retry and validation. Give errors a recovery action. Show compact, balanced and comfortable row spacing and a long SSID at 150% font size.
