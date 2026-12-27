@@ -6,15 +6,25 @@ import ge.usltd.kavshiri.adaptor.LoginMode
 import ge.usltd.kavshiri.adaptor.PortalAdaptor
 import java.io.File
 
-data class AdapterEntry(val adapter: PortalAdaptor, val enabled: Boolean, val mode: LoginMode,
-                        val info: ExtensionInfo)
+internal data class InstalledExtension(val adapter: PortalAdaptor, val info: ExtensionInfo, val choices: ModeCatalog)
+
+data class AdapterEntry(
+    val adapter: PortalAdaptor,
+    val enabled: Boolean,
+    val mode: LoginMode,
+    val info: ExtensionInfo,
+    val choices: ModeCatalog = ModeCatalog(adapter.modes)
+) {
+    val canFallBack get() = mode.fast && mode.name != choices.default.name
+    fun effectiveMode(retryDefault: Boolean) = if (retryDefault && canFallBack) choices.default else mode
+}
 
 object Adapters {
     private const val APPROVED = "approved.apk.digests"
     private fun enabledKey(id: String) = "enabled.$id"
     private fun modeKey(id: String) = "mode.$id"
     private fun hashes(c: Context) = State.prefs(c).getStringSet(APPROVED, emptySet()).orEmpty().toSet()
-    private val loaded = linkedMapOf<String, Pair<PortalAdaptor, ExtensionInfo>>()
+    private val loaded = linkedMapOf<String, InstalledExtension>()
     private val unavailable = mutableSetOf<String>()
 
     private fun target(c: Context, hash: String): File {
@@ -33,17 +43,17 @@ object Adapters {
             try {
                 val p = PrivateApks.inspect(c, target(c, hash))
                 check(p.info.sha256 == hash)
-                loaded[hash] = PrivateApks.load(p) to p.info
+                loaded[hash] = PrivateApks.load(p)
             } catch (_: Exception) {
                 unavailable += hash
             } catch (_: LinkageError) {
                 unavailable += hash
             }
         }
-        return loaded.values.map { (a, info) ->
+        return loaded.values.map { (a, info, choices) ->
             val saved = prefs.getString(modeKey(info.pkg), null)
-            val mode = a.modes.firstOrNull { it.name == saved } ?: a.modes.first()
-            AdapterEntry(a, prefs.getBoolean(enabledKey(info.pkg), false), mode, info)
+            val mode = choices.find(saved) ?: choices.default
+            AdapterEntry(a, prefs.getBoolean(enabledKey(info.pkg), false), mode, info, choices)
         }.sortedBy { it.info.name }
     }
 
@@ -102,7 +112,7 @@ object Adapters {
                 .putBoolean(enabledKey(info.pkg), false)
             if (old == null) edit.remove(modeKey(info.pkg))
             check(edit.commit()) { "Could not store the extension approval." }
-            loaded[info.sha256] = provider to info
+            loaded[info.sha256] = provider
         } catch (t: Throwable) {
             destination.delete()
             throw t
@@ -114,7 +124,8 @@ object Adapters {
     @Synchronized
     fun save(c: Context, entry: AdapterEntry) {
         val a = entry.adapter
-        if (entry.mode !in a.modes || entries(c).none { it.adapter === a }) return
+        val current = entries(c).firstOrNull { it.adapter === a } ?: return
+        if (current.choices.find(entry.mode.name) != entry.mode) return
         State.prefs(c).edit().putBoolean(enabledKey(a.id()), entry.enabled)
             .putString(modeKey(a.id()), entry.mode.name).apply()
         reconcile(c)

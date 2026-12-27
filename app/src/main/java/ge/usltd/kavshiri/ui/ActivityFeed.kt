@@ -20,7 +20,7 @@ fun recentEvents(log: String): List<MonitorEvent> =
             title.startsWith("Captive portal") -> EventType.PORTAL
             title.startsWith("Fresh portal redirect") -> EventType.PORTAL
             title.startsWith("Authenticating") || title.startsWith("Continue clicked") -> EventType.AUTH
-            title.startsWith("Fast login failed") || title.startsWith("Retry") ||
+            title.startsWith("Sign-in failed") || title.startsWith("Retry") ||
                 title.startsWith("Location permission") -> EventType.WARNING
             title.startsWith("Main page error") || title.startsWith("Portal error") ||
                 title.startsWith("Monitor start failed") -> EventType.ERROR
@@ -38,7 +38,7 @@ fun recentEvents(log: String): List<MonitorEvent> =
             title.startsWith("Wi-Fi network available") -> "Wi-Fi connected" to ""
             title.startsWith("Wi-Fi network lost") -> "Wi-Fi disconnected" to ""
             title.startsWith("Monitor started") -> "Monitor started" to ""
-            title.startsWith("Authenticating") -> "Sign-in started" to title.substringAfter(" — ", "").trimEnd('…').replaceFirstChar { it.uppercase() }
+            title.startsWith("Authenticating") -> "Sign-in started" to title.substringAfter(" — ", "").trimEnd('…')
             title.startsWith("Captive portal —") -> "Captive portal" to title.substringAfter(" — ").replaceFirstChar { it.uppercase() }
             title.startsWith("Main page error") -> "Portal page failed" to title.substringAfter(": ", "")
             title.startsWith("Monitor start failed") -> "Monitor failed to start" to "Open Checks"

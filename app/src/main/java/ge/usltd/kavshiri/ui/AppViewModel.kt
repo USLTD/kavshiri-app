@@ -162,7 +162,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             st.startsWith("Connected — waiting") || st.contains("validation pending") -> StatusTag.VERIFYING
             st.startsWith("Connected") -> StatusTag.ONLINE
             st.startsWith("Verifying") -> StatusTag.VERIFYING
-            st.startsWith("Authenticating") || st.startsWith("Fast login") || st.startsWith("Starting") -> StatusTag.WORKING
+            st.startsWith("Authenticating") || st.startsWith("Sign-in failed") || st.startsWith("Starting") -> StatusTag.WORKING
             st.startsWith("Captive portal") -> StatusTag.SIGN_IN
             st.contains("cooldown") -> StatusTag.RETRY
             st.contains("required") || st.startsWith("Android blocked") || st.startsWith("Monitor stopped") -> StatusTag.INACTIVE

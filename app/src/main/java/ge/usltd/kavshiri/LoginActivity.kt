@@ -65,8 +65,8 @@ class LoginActivity : ComponentActivity() {
 
         attemptId = intent.getLongExtra("attemptId", -1L)
         val requested = intent.getParcelableExtra("network", Network::class.java)
-        val fast = intent.getBooleanExtra("fast", false)
-        if (requested == null || !MonitorService.owns(attemptId)) {
+        val mode = MonitorService.modeFor(attemptId)
+        if (requested == null || mode == null) {
             reported = true
             MonitorService.complete(attemptId, false, "Invalid or expired Activity request")
             finish()
@@ -153,7 +153,7 @@ class LoginActivity : ComponentActivity() {
                                         browser = browser,
                                         attemptId = attemptId,
                                         requested = requested,
-                                        fast = fast,
+                                        selectedMode = mode,
                                         host = object : LoginEngine.Host {
                                             override fun stage(line: String) {
                                                 if (journal.length > 65_000) {

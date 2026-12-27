@@ -128,22 +128,17 @@ object PrivateApks {
         return Proposal(info, file, entry, fromCatalog)
     }
 
-    internal fun load(proposal: Proposal): PortalAdaptor {
+    internal fun load(proposal: Proposal): InstalledExtension {
         val loader = PathClassLoader(proposal.file.absolutePath, PortalAdaptor::class.java.classLoader)
         val cls = loader.loadClass(proposal.entry).asSubclass(PortalAdaptor::class.java)
         require(cls.classLoader === loader)
         val provider = cls.getConstructor().newInstance()
-        validate(provider, proposal.info)
-        return provider
+        return InstalledExtension(provider, proposal.info, validate(provider, proposal.info))
     }
 
-    internal fun validate(provider: PortalAdaptor, info: ExtensionInfo) {
+    internal fun validate(provider: PortalAdaptor, info: ExtensionInfo): ModeCatalog {
         require(provider.apiVersion() == PortalAdaptor.API_VERSION && provider.id() == info.pkg &&
             provider.displayName() == info.name && provider.portalHost == info.host)
-        val modes = provider.modes
-        require(modes.size in 1..8 && modes.distinctBy { it.name }.size == modes.size)
-        require(modes.all { it.name.matches(Regex("[a-z][a-z0-9_-]{0,31}")) &&
-            it.label.isNotBlank() && it.label.length <= 32 && it.label.none { ch -> ch.isISOControl() } })
-        require(!modes.first().fast) { "An extension must provide a default mode." }
+        return ModeCatalog(provider.modes)
     }
 }

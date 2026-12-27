@@ -1,5 +1,6 @@
 package ge.usltd.kavshiri
 
+import ge.usltd.kavshiri.adaptor.LoginMode
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
@@ -37,7 +38,7 @@ internal class LoginEngine(
     private val browser: FrameLayout,
     private val attemptId: Long,
     private val requested: Network?,
-    fast: Boolean,
+    private val selectedMode: LoginMode,
     private val host: Host
 ) {
     interface Host {
@@ -46,7 +47,6 @@ internal class LoginEngine(
         fun result(ok: Boolean, reason: String)
     }
 
-    private val requestedMode = if (fast) 5 else 1
     private var reported = false
     private val ui = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -58,7 +58,6 @@ internal class LoginEngine(
     private var web: WebView? = null
     private var bound: Network? = null
     private var generation = 0
-    private var mode = 0
     private var begin = 0L
     private var clickAt = 0L
     private var running = false
@@ -68,7 +67,6 @@ internal class LoginEngine(
     private var portalReady = false
 
     @Volatile
-    private var selectedMode: ge.usltd.kavshiri.adaptor.LoginMode? = null
     private var adaptor: PortalAdaptor? = null
 
     @Volatile
@@ -101,7 +99,7 @@ internal class LoginEngine(
                             return@post
                         }
                         if (cap(c, NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) {
-                            runAttempt(n, requestedMode)
+                            runAttempt(n)
                         }
                     }
                 }
@@ -147,7 +145,7 @@ internal class LoginEngine(
         c != null && c.hasCapability(capability)
 
     private fun refresh() {
-        val modeLabel = selectedMode?.label ?: "Sign-in"
+        val modeLabel = selectedMode.label
         val phase = if (running) "Authenticating" else "Waiting for Wi-Fi"
         host.state("$modeLabel · $phase")
     }
@@ -170,13 +168,15 @@ internal class LoginEngine(
     private fun current(t: Int): Boolean =
         running && generation == t && !destroyed && !reported && MonitorService.owns(attemptId)
 
-    private fun runAttempt(n: Network, choice: Int) {
+    private fun runAttempt(n: Network) {
         val caps = networks[n]
         if (running || reported || !MonitorService.owns(attemptId) || !matches(caps)) return
         val entry = match(caps) ?: return
         val matched = entry.adapter
-        selectedMode = if (entry.mode.fast && choice != 5) matched.modes.first() else entry.mode
-        mode = choice
+        if (entry.choices.find(selectedMode.name) != selectedMode) {
+            end("Network identity or mode changed", false)
+            return
+        }
         begin = SystemClock.elapsedRealtime()
         clickAt = 0L
         clicked = false
@@ -190,7 +190,7 @@ internal class LoginEngine(
         bound = n
         val t = ++generation
         activeGeneration = t
-        say("--- ${selectedMode?.label} · ${matched.displayName()} ---")
+        say("--- ${selectedMode.label} · ${matched.displayName()} ---")
         refresh()
         if (cap(caps, NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
             end("Already online — Android validated", true)
@@ -242,9 +242,7 @@ internal class LoginEngine(
         val webView = WebView(context)
         web = webView
         browser.addView(webView, FrameLayout.LayoutParams(-1, -1))
-        if (mode != 0) {
-            webView.setOnTouchListener { _, _ -> true }
-        }
+        webView.setOnTouchListener { _, _ -> true }
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -312,7 +310,7 @@ internal class LoginEngine(
                     if (!portalSeen) {
                         val a = adaptor ?: return
                         try {
-                            session = a.openSession(AdaptorRegistry.parse(pageUrl), requireNotNull(selectedMode))
+                            session = a.openSession(AdaptorRegistry.parse(pageUrl), selectedMode)
                         } catch (ex: UnsupportedOperationException) {
                             finish("Unsupported portal protocol: ${ex.message}")
                             return
@@ -402,10 +400,6 @@ internal class LoginEngine(
             portalReady = true
             val timer = value.substring(7, value.length - 1)
             say("Portal recognized; protocol=${s.protocol()}; original timer $timer s")
-            if (mode == 0) {
-                say("Tap Continue in the page")
-                return@evaluateJavascript
-            }
             applyContinue(t)
         }
     }
@@ -415,7 +409,7 @@ internal class LoginEngine(
         val s = session ?: return
         if (!current(t) || clicked) return
         // Preserve the actual click handler, sessionReady, brand-view and all login requests.
-        webView.evaluateJavascript(s.continueScript(mode == 5)) { value ->
+        webView.evaluateJavascript(s.continueScript(selectedMode.fast)) { value ->
             if (!current(t)) return@evaluateJavascript
             if ("\"clicked\"" == value) {
                 if (!clicked) {

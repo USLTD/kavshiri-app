@@ -13,8 +13,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -24,11 +22,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ge.usltd.kavshiri.adaptor.LoginMode
 import ge.usltd.kavshiri.Adapters
 import ge.usltd.kavshiri.AdapterEntry
 import ge.usltd.kavshiri.ui.StatusUiState
@@ -38,38 +34,6 @@ import ge.usltd.kavshiri.ui.theme.AutoConnectColors as C
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-@Composable
-fun ModePicker(entry: AdapterEntry, select: (LoginMode) -> Unit) {
-    FlowRow(Modifier.fillMaxWidth().selectableGroup(), maxItemsInEachRow = 3, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        entry.adapter.modes.forEach { mode ->
-            val selected = mode == entry.mode
-            val (icon, accent) = when (mode.icon) {
-                "bolt" -> Icons.Filled.Bolt to C.Amber
-                "eye" -> Icons.Filled.Visibility to C.Purple
-                "shield" -> Icons.Filled.Shield to C.Blue
-                "timer" -> Icons.Filled.Timer to C.Green
-                else -> Icons.Filled.Extension to C.Cyan
-            }
-            val shape = RoundedCornerShape(6.dp)
-            Box(Modifier.weight(if (mode.visibleOnly) 1.35f else 1f)
-                .heightIn(min = 48.dp)
-                .selectable(selected, enabled = entry.adapter.modes.size > 1, role = Role.RadioButton) { select(mode) },
-                contentAlignment = Alignment.Center) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 34.dp)
-                    .background(if (selected) C.tint(accent) else C.Background, shape)
-                    .border(1.dp, if (selected) accent else C.Line, shape)
-                    .padding(horizontal = 4.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, null, Modifier.size(16.dp), accent)
-                    Text(mode.label, fontWeight = FontWeight.SemiBold, color = if (selected) C.Ink else C.Muted,
-                        fontSize = 13.sp, lineHeight = 16.sp)
-                }
-            }
-        }
-    }
-}
 
 data class ExtensionActions(val browse: () -> Unit, val importFile: () -> Unit)
 

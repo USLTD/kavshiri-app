@@ -8,6 +8,7 @@ import java.io.File
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import ge.usltd.kavshiri.ui.*
+import ge.usltd.kavshiri.ui.screens.ModePicker
 import ge.usltd.kavshiri.ui.theme.KavshiriTheme
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
@@ -50,6 +51,41 @@ class DashboardRenderTest {
     @Test
     @Config(qualifiers = "w320dp-h700dp-xhdpi")
     fun narrowDashboard() = checkScreen(true, narrow = true)
+
+    @Test fun pickerAdaptsToExtensionAndFindsOffscreenModes() {
+        val many = List(10_000) { LoginMode("id_$it", "Guest $it", "lock") }
+        fun entry(count: Int) = AdapterEntry(Fixture, true, many.first(), Fixture.info,
+            ModeCatalog(many.take(count)))
+        val current = androidx.compose.runtime.mutableStateOf(entry(1))
+        compose.setContent {
+            KavshiriTheme {
+                ModePicker(current.value) { current.value = current.value.copy(mode = it) }
+            }
+        }
+        val picker = compose.onNodeWithTag("mode_picker")
+        val search = compose.onNodeWithTag("mode_search")
+        picker.assertDoesNotExist()
+        compose.runOnIdle { current.value = entry(6) }
+        picker.performClick()
+        search.assertDoesNotExist()
+        compose.onNodeWithText("Guest 1").performClick()
+        compose.runOnIdle { assertEquals("id_1", current.value.mode.name) }
+        compose.runOnIdle { current.value = entry(10_000) }
+        picker.performClick()
+        search.assertIsDisplayed().performTextInput("no such mode")
+        fun awaitText(label: String) {
+            compose.waitUntil(5000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        }
+        awaitText("No matching modes")
+        compose.onNodeWithContentDescription("Clear search").performClick()
+        search.performTextInput("guest 9999")
+        awaitText("Guest 9999")
+        compose.onNodeWithText("Guest 9999").performClick()
+        search.assertDoesNotExist()
+        compose.runOnIdle { assertEquals("id_9999", current.value.mode.name) }
+        picker.performClick()
+        compose.onNode(isSelected() and hasText("Guest 9999")).assertIsDisplayed()
+    }
 
     private fun checkScreen(online: Boolean, narrow: Boolean = false) {
         val tab = androidx.compose.runtime.mutableStateOf(AppTab.STATUS)
@@ -133,8 +169,11 @@ class DashboardRenderTest {
             compose.onNodeWithText("No matching events").assertIsDisplayed()
             compose.onNodeWithTag("tab_adapters", useUnmergedTree = true).performTouchInput { click() }
             compose.onNodeWithText("Private").assertIsDisplayed()
-            compose.onNodeWithText("Visible only").assertIsDisplayed()
+            compose.onNodeWithTag("mode_picker").assertIsDisplayed()
             if (!narrow) capture("extensions")
+            compose.onNodeWithTag("mode_picker").performClick()
+            compose.onNodeWithTag("mode_search").assertDoesNotExist()
+            compose.onNodeWithText("Visible only").assertIsDisplayed()
         } else {
             compose.onNodeWithText("Tbilisi Loves You").assertDoesNotExist()
             compose.onNodeWithTag("auto_connect_switch").assertDoesNotExist()
