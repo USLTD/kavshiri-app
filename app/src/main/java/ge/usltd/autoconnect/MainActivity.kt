@@ -68,7 +68,8 @@ class MainActivity : ComponentActivity() {
             viewModel.observeWifi()
             enableAutoConnect()
         } else {
-            viewModel.refreshStatus()
+            viewModel.selectTab(AppTab.DIAGNOSTICS)
+            Toast.makeText(this, "Allow precise location to identify Wi-Fi networks.", Toast.LENGTH_LONG).show()
         }
     }
 

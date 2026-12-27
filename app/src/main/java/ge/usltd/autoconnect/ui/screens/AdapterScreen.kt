@@ -47,18 +47,23 @@ fun ModePicker(entry: AdapterEntry, select: (LoginMode) -> Unit) {
                 LoginMode.VISIBLE -> Icons.Filled.Visibility
                 LoginMode.NORMAL -> Icons.Filled.Shield
             }
+            val accent = when (mode) {
+                LoginMode.NORMAL -> C.Blue
+                LoginMode.FAST -> C.Amber
+                LoginMode.VISIBLE -> C.Purple
+            }
             val shape = RoundedCornerShape(6.dp)
             Box(Modifier.weight(if (mode.visibleOnly) 1.35f else 1f)
                 .heightIn(min = 48.dp)
                 .selectable(selected, enabled = entry.adapter.modes.size > 1, role = Role.RadioButton) { select(mode) },
                 contentAlignment = Alignment.Center) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 34.dp)
-                    .background(if (selected) C.tint(C.Blue) else C.Background, shape)
-                    .border(1.dp, if (selected) C.Blue else C.Line, shape)
+                    .background(if (selected) C.tint(accent) else C.Background, shape)
+                    .border(1.dp, if (selected) accent else C.Line, shape)
                     .padding(horizontal = 4.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, null, Modifier.size(16.dp), if (selected) C.Blue else C.Muted)
+                    Icon(icon, null, Modifier.size(16.dp), accent)
                     Text(mode.label, fontWeight = FontWeight.SemiBold, color = if (selected) C.Ink else C.Muted,
                         fontSize = 13.sp, lineHeight = 16.sp)
                 }
@@ -158,7 +163,7 @@ fun ExtensionSetup(onImport: () -> Unit) {
             }, shape = RoundedCornerShape(7.dp), modifier = Modifier.weight(1f), contentPadding = PaddingValues(7.dp)) {
                 Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Downloads")
+                Text("Find profiles")
             }
         }
     }

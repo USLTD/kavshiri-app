@@ -30,7 +30,7 @@ done < <(git tag --sort=-version:refname)
   printf 'No extensions are preinstalled. To use Tbilisi Loves You, download tbilisi-loves-you.json, choose Import JSON in the app, enable the profile and turn on automatic sign-in. Existing private imports are retained.\n\n'
   printf '## Changelog\n\n'
   if [[ -n "$previous" ]]; then git log --no-merges --format='- %s (%h)' "$previous..$GITHUB_SHA"; else git log --no-merges --format='- %s (%h)' "$GITHUB_SHA"; fi
-  printf '\n## Assets\n\n- WI-FI AutoConnector (universal APK)\n- Portal Test (universal APK)\n- Portal Capture (universal APK)\n- latest.json and SHA256SUMS.txt\n'
+  printf '\n## Assets\n\n- WI-FI AutoConnector (universal APK)\n- Portal Test (universal APK)\n- Portal Capture (universal APK)\n- tbilisi-loves-you.json (optional private extension)\n- latest.json and SHA256SUMS.txt\n'
 } > "$RUNNER_TEMP/release-notes.md"
 if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
   echo "Release $RELEASE_TAG already exists; refusing to replace published assets."

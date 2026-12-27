@@ -61,14 +61,19 @@ class DashboardRenderTest {
     @Config(qualifiers = "w360dp-h800dp-xhdpi")
     fun noBundledProfiles() = checkScreen(false)
 
-    private fun checkScreen(online: Boolean) {
+    @Test
+    @Config(qualifiers = "w320dp-h700dp-xhdpi")
+    fun narrowDashboard() = checkScreen(true, narrow = true)
+
+    private fun checkScreen(online: Boolean, narrow: Boolean = false) {
+        val tab = androidx.compose.runtime.mutableStateOf(AppTab.STATUS)
         val status = if (online) StatusUiState(enabled = true,
             extensions = listOf(AdapterEntry(Adapters.parse(profile), true, LoginMode.NORMAL)),
             statusTag = StatusTag.ONLINE, statusText = "Connected — Android validated",
             wifi = WifiSnapshot(InternetState.VALIDATED, "Tbilisi Loves You", true, 5180, -57, 866, "192.168.1.42"))
         else StatusUiState(wifi = WifiSnapshot(InternetState.DISCONNECTED))
         val events = if (online) listOf(
-            MonitorEvent("13:51:08", "Internet validated", EventType.ONLINE, "Android validated"),
+            MonitorEvent("13:51:08", "Internet validated", EventType.ONLINE),
             MonitorEvent("13:51:07", "HTTPS 204", EventType.ONLINE, "5.76 s after Continue"),
             MonitorEvent("13:51:02", "Sign-in started", EventType.AUTH, "Normal"),
             MonitorEvent("13:51:01", "Portal detected", EventType.PORTAL, "Cambium"),
@@ -89,8 +94,8 @@ class DashboardRenderTest {
         compose.setContent {
             WifiAutoConnectorTheme {
                 AppShell(
-                    state = MainUiState(status = status, events = events, diagnostics = diagnostics),
-                    onSelectTab = {}, onOpenSettings = {}, onToggleAutoConnect = {},
+                    state = MainUiState(activeTab = tab.value, status = status, events = events, diagnostics = diagnostics),
+                    onSelectTab = { tab.value = it }, onOpenSettings = {}, onToggleAutoConnect = {},
                     onRetry = {}, onToggleBackgroundLogin = {}, onToggleStartOnBoot = {},
                     onToggleDiagnosticsFilter = {}, hasDiagnosticAction = { false },
                     onDiagnosticClick = {}, onCopyLogs = {}, onExportLogs = {},
@@ -100,18 +105,25 @@ class DashboardRenderTest {
                 )
             }
         }
-        // Draw the Compose host directly. Robolectric has no hardware PixelCopy callback.
-        val bitmap = compose.runOnIdle {
-            val view = compose.activity.findViewById<android.view.View>(android.R.id.content)
-            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
-                view.draw(Canvas(it))
+        val updates = compose.onNodeWithTag("app_updates_button", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val settings = compose.onNodeWithTag("app_settings_button", useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertEquals("Updates directly before Settings", updates.right, settings.left, 1f)
+        fun capture(name: String): Bitmap {
+            // Draw the Compose host directly. Robolectric has no hardware PixelCopy callback.
+            val bitmap = compose.runOnIdle {
+                val view = compose.activity.findViewById<android.view.View>(android.R.id.content)
+                Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
+                    view.draw(Canvas(it))
+                }
             }
+            val preview = File("build/reports", "$name.png")
+            preview.parentFile?.mkdirs()
+            preview.outputStream().use {
+                Bitmap.createScaledBitmap(bitmap, bitmap.width / 2, bitmap.height / 2, true).compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+            return bitmap
         }
-        val preview = File("build/reports", if (online) "online.png" else "setup.png")
-        preview.parentFile?.mkdirs()
-        preview.outputStream().use {
-            Bitmap.createScaledBitmap(bitmap, bitmap.width / 2, bitmap.height / 2, true).compress(Bitmap.CompressFormat.PNG, 100, it)
-        }
+        val bitmap = capture(if (narrow) "narrow" else if (online) "online" else "setup")
         val labels = if (online) listOf("AutoConnector", "Tbilisi Loves You", "Internet validated")
             else listOf("AutoConnector", "No extensions installed", "No Wi-Fi connection")
         for (label in labels) {
@@ -126,11 +138,17 @@ class DashboardRenderTest {
             assertTrue("No light foreground for $label ($ink pixels)", ink > 20)
         }
         if (online) {
-            compose.onNodeWithText("Issues").performClick()
+            compose.onNodeWithText("Android validated").assertDoesNotExist()
+            if (narrow) compose.onNodeWithContentDescription("Issues").performClick()
+            else compose.onNodeWithText("Issues").performClick()
             compose.onNodeWithText("Portal page failed").assertIsDisplayed()
             compose.onNodeWithText("Internet validated").assertDoesNotExist()
             compose.onNode(hasSetTextAction()).performTextInput("offline")
             compose.onNodeWithText("No matching events").assertIsDisplayed()
+            compose.onNodeWithTag("tab_adapters", useUnmergedTree = true).performTouchInput { click() }
+            compose.onNodeWithText("Private").assertIsDisplayed()
+            compose.onNodeWithText("Visible only").assertIsDisplayed()
+            if (!narrow) capture("extensions")
         } else {
             compose.onNodeWithText("Tbilisi Loves You").assertDoesNotExist()
             compose.onNodeWithTag("auto_connect_switch").assertDoesNotExist()

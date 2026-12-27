@@ -77,7 +77,7 @@ private fun NetworkSummary(wifi: WifiSnapshot, open: () -> Unit) {
     val mark = wifi.internet.mark()
     val name = wifi.name ?: when (wifi.internet) {
         InternetState.DISCONNECTED -> "No Wi-Fi connection"
-        InternetState.OFF -> "Wi-Fi disabled"
+        InternetState.OFF -> "Wi-Fi"
         InternetState.UNKNOWN -> "Wi-Fi status"
         else -> "Wi-Fi connected"
     }
@@ -144,6 +144,7 @@ private fun SignInSummary(status: StatusUiState, onImport: () -> Unit, extension
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Manage extensions", Modifier.size(17.dp), C.Muted)
     }
     if (current != null) ModePicker(current) { Adapters.save(context, current.copy(mode = it)) }
+    if (status.statusTag == StatusTag.ONLINE && status.wifi.internet == InternetState.VALIDATED) return
     if (status.enabled || status.statusTag == StatusTag.INACTIVE) {
         val (icon, color) = when (status.statusTag) {
             StatusTag.INACTIVE -> Icons.Filled.ErrorOutline to C.Red
@@ -213,7 +214,15 @@ private fun EventRow(event: MonitorEvent, density: Int, details: () -> Unit) {
                 Text(event.time, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, color = C.Muted)
                 Text(event.title, color = C.Ink, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
             }
-            if (event.detail.isNotBlank()) Metric(mark.icon, event.detail, mark.color)
+            if (event.detail.isNotBlank()) {
+                val icon = when {
+                    event.title == "HTTPS 204" -> Icons.Filled.Timer
+                    event.title == "Sign-in started" -> Icons.Filled.Extension
+                    event.type == EventType.PORTAL -> Icons.Filled.Language
+                    else -> Icons.Filled.Info
+                }
+                Metric(icon, event.detail, mark.color)
+            }
         }
         StatusBadge(mark.label, mark.color, icon = mark.icon)
     }
@@ -250,6 +259,12 @@ fun StatusScreen(
     val showTips = state.events.isEmpty() || status.extensions.isEmpty()
     val today = LocalDate.now()
     val groups = shown.groupBy { it.day }
+    LaunchedEffect(state.events.isEmpty()) {
+        if (state.events.isEmpty()) {
+            query = ""
+            filter = Filter.ALL
+        }
+    }
     LaunchedEffect(query, filter) {
         if (query.isNotBlank() || filter != Filter.ALL) list.scrollToItem(1)
         else list.scrollToItem(0)
@@ -321,9 +336,9 @@ fun StatusScreen(
                 items(records) { event -> EventRow(event, status.density) { focused = event } }
             }
         }
-        HorizontalDivider(color = C.Line)
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (state.events.isNotEmpty()) {
+        if (state.events.isNotEmpty()) {
+            HorizontalDivider(color = C.Line)
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(value = query, onValueChange = { query = it },
                     modifier = Modifier.weight(1f), singleLine = true, shape = RoundedCornerShape(7.dp),
                     leadingIcon = { Icon(Icons.Filled.Search, null, Modifier.size(20.dp), C.Muted) },
@@ -333,19 +348,13 @@ fun StatusScreen(
                     trailingIcon = if (query.isBlank()) null else ({
                         IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Clear search") }
                     }))
-            } else {
-                TextButton(onClick = { select(AppTab.ADAPTERS) }, modifier = Modifier.weight(1f)) {
-                    Icon(Icons.Filled.Extension, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Extensions")
+                if (!wide) {
+                    Tool(Icons.Filled.MonitorHeart, "Checks", if (needsAttention > 0) C.Amber else C.Green,
+                        Modifier.testTag("tab_diagnostics"), needsAttention) { select(AppTab.DIAGNOSTICS) }
+                    Tool(Icons.Filled.Terminal, "Logs", C.Cyan, Modifier.testTag("tab_logs")) { select(AppTab.LOGS) }
+                    Tool(Icons.Filled.Extension, "Extensions", C.Purple,
+                        Modifier.testTag("tab_adapters"), status.extensions.size) { select(AppTab.ADAPTERS) }
                 }
-            }
-            if (!wide) {
-                Tool(Icons.Filled.MonitorHeart, "Checks", if (needsAttention > 0) C.Amber else C.Green,
-                    Modifier.testTag("tab_diagnostics"), needsAttention) { select(AppTab.DIAGNOSTICS) }
-                Tool(Icons.Filled.Terminal, "Logs", C.Cyan, Modifier.testTag("tab_logs")) { select(AppTab.LOGS) }
-                if (state.events.isNotEmpty()) Tool(Icons.Filled.Extension, "Extensions", C.Purple,
-                    Modifier.testTag("tab_adapters"), status.extensions.size) { select(AppTab.ADAPTERS) }
             }
         }
     }

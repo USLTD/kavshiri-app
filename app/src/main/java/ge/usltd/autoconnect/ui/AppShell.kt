@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -41,7 +43,7 @@ private data class Page(val id: AppTab, val title: Int, val icon: ImageVector, v
 private val pages = listOf(
     Page(AppTab.STATUS, R.string.tab_status, Icons.Filled.Wifi, C.Blue),
     Page(AppTab.DIAGNOSTICS, R.string.tab_diagnostics, Icons.Filled.MonitorHeart, C.Green),
-    Page(AppTab.LOGS, R.string.tab_logs, Icons.Filled.Terminal, C.Amber),
+    Page(AppTab.LOGS, R.string.tab_logs, Icons.Filled.Terminal, C.Cyan),
     Page(AppTab.ADAPTERS, R.string.tab_adapters, Icons.Filled.Extension, C.Purple)
 )
 
@@ -110,6 +112,7 @@ fun AppShell(
     BoxWithConstraints(Modifier.fillMaxSize()
         .background(if (state.status.amoled) Color.Black else C.Background)
         .windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val narrow = maxWidth < 350.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f
         val wide = maxWidth >= 840.dp && maxHeight >= 380.dp
         Row(Modifier.fillMaxSize()) {
             if (wide) NavigationRail(containerColor = C.Background) {
@@ -122,7 +125,7 @@ fun AppShell(
             }
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 10.dp)) {
-                    AppHeader(state, { panel = it }, { onSelectTab(AppTab.STATUS) }, onToggleAutoConnect)
+                    AppHeader(state, { panel = it }, { onSelectTab(AppTab.STATUS) }, onToggleAutoConnect, narrow)
                     HorizontalDivider(color = C.Line)
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         when (state.activeTab) {
@@ -135,17 +138,25 @@ fun AppShell(
                                 onClearLogs, onFollowChange, onOlderLogs, onNewerLogs, onLatestLogs)
                         }
                     }
-                    if (!wide && state.activeTab != AppTab.STATUS) {
+                    if (!wide && (state.activeTab != AppTab.STATUS || state.events.isEmpty())) {
                         HorizontalDivider(color = C.Line)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             pages.forEach { page ->
                                 val selected = page.id == state.activeTab
                                 val label = stringResource(page.title)
-                                IconButton(onClick = { onSelectTab(page.id) },
-                                    modifier = Modifier.weight(1f)) {
-                                    Icon(page.icon, label, Modifier.size(36.dp)
-                                        .background(if (selected) C.tint(page.color) else Color.Transparent, RoundedCornerShape(7.dp))
-                                        .padding(7.dp), page.color)
+                                Box(Modifier.weight(if (page.id == AppTab.ADAPTERS) 1.24f else 1f)
+                                    .heightIn(min = 56.dp)
+                                    .selectable(selected, role = Role.Tab) { onSelectTab(page.id) },
+                                    contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Box(Modifier.size(40.dp, 26.dp)
+                                            .background(if (selected) C.tint(page.color) else Color.Transparent, RoundedCornerShape(6.dp)),
+                                            contentAlignment = Alignment.Center) {
+                                            Icon(page.icon, null, Modifier.size(20.dp), page.color)
+                                        }
+                                        Text(label, fontSize = 11.sp, lineHeight = 15.sp,
+                                            color = if (selected) C.Ink else C.Muted, fontWeight = FontWeight.Medium)
+                                    }
                                 }
                             }
                         }
@@ -170,23 +181,23 @@ private fun Clock() {
 
 @Composable
 private fun AppHeader(
-    state: MainUiState, open: (Panel) -> Unit, back: () -> Unit, toggle: (Boolean) -> Unit
+    state: MainUiState, open: (Panel) -> Unit, back: () -> Unit, toggle: (Boolean) -> Unit, narrow: Boolean
 ) {
     val home = state.activeTab == AppTab.STATUS
     val monitor = home && state.status.extensions.any { it.enabled }
     Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (home) {
+        if (home && !(monitor && narrow)) {
             val shape = RoundedCornerShape(7.dp)
             Box(Modifier.size(28.dp).background(C.tint(C.Blue), shape).border(1.dp, C.Blue, shape),
                 contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Wifi, null, Modifier.size(20.dp), C.Blue)
             }
             Spacer(Modifier.width(7.dp))
-        } else {
+        } else if (!home) {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = C.Blue) }
         }
         BoxWithConstraints(Modifier.weight(1f)) {
-            val small = maxWidth < 119.dp
+            val small = maxWidth < 122.dp || narrow
             val large = maxWidth >= 208.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.1f
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(if (home) "AutoConnector" else stringResource(pages.first { it.id == state.activeTab }.title),
@@ -200,7 +211,7 @@ private fun AppHeader(
             val color = when {
                 state.status.statusTag == StatusTag.INACTIVE -> C.Red
                 enabled -> C.Green
-                else -> C.Muted
+                else -> C.Blue
             }
             val shape = RoundedCornerShape(7.dp)
             Box(Modifier.heightIn(min = 48.dp).testTag("auto_connect_switch")
@@ -210,8 +221,8 @@ private fun AppHeader(
                 Row(Modifier.background(C.tint(color), shape).border(1.dp, color.copy(alpha = .4f), shape)
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Filled.PowerSettingsNew, null, Modifier.size(17.dp), color)
-                    Text(if (enabled) "Auto on" else "Auto off", color = color,
+                    Icon(if (enabled) Icons.Filled.PowerSettingsNew else Icons.Filled.PlayArrow, null, Modifier.size(17.dp), color)
+                    Text(if (enabled) "Auto on" else "Start", color = color,
                         fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }

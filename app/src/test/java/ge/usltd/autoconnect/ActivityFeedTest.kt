@@ -17,7 +17,7 @@ class ActivityFeedTest {
         assertEquals(listOf(EventType.ONLINE, EventType.ONLINE, EventType.VERIFY), events.map { it.type })
         assertEquals("14:01:02", events.first().time)
         assertEquals("Internet validated", events.first().title)
-        assertEquals("Android validated", events.first().detail)
+        assertEquals("", events.first().detail)
         assertEquals("5.76 s after Continue", events[1].detail)
     }
 }

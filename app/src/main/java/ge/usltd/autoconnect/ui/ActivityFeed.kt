@@ -31,6 +31,7 @@ fun recentEvents(log: String): List<MonitorEvent> =
         }
         val (summary, detail) = when {
             title.startsWith("Connected — waiting") -> "Checking internet access" to "Waiting for Android"
+            title == "Connected — Android validated" -> "Internet validated" to ""
             title.startsWith("Connected —") -> "Internet validated" to title.substringAfter(" — ")
             title.startsWith("HTTPS 204;") -> "HTTPS 204" to title.substringAfter("; ")
             title.startsWith("Fresh portal redirect") -> "Portal detected" to title.substringAfter("protocol=", "")
