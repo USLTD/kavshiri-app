@@ -68,10 +68,12 @@ fun ModePicker(entry: AdapterEntry, select: (LoginMode) -> Unit) {
     var width by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val insets = WindowInsets.safeDrawing
-    val available = LocalWindowInfo.current.containerSize.height -
-        insets.getTop(density) - insets.getBottom(density)
+    val window = LocalWindowInfo.current.containerSize
+    val top = insets.getTop(density)
+    val bottom = window.height - insets.getBottom(density)
+    val available = bottom - top
     val gap = with(density) { 4.dp.roundToPx() }
-    val position = remember(gap, available) { ModePosition(gap, available) }
+    val position = remember(gap, top, bottom) { ModePosition(gap, top, bottom) }
     Box(Modifier.fillMaxWidth().onSizeChanged { width = it.width }) {
         Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("mode_picker")
             .semantics {
@@ -114,25 +116,26 @@ fun ModePicker(entry: AdapterEntry, select: (LoginMode) -> Unit) {
 }
 
 // A focused popup can move above its anchor or over it when the keyboard opens.
-private class ModePosition(private val gap: Int, private val available: Int) : PopupPositionProvider {
+private class ModePosition(private val gap: Int, private val safeTop: Int, private val safeBottom: Int) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize,
         layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-        val bottom = minOf(windowSize.height, available) - gap
+        val top = safeTop + gap
+        val bottom = minOf(windowSize.height, safeBottom) - gap
         val below = anchorBounds.bottom
         val above = anchorBounds.top - popupContentSize.height
-        val last = (bottom - popupContentSize.height).coerceAtLeast(gap)
+        val last = (bottom - popupContentSize.height).coerceAtLeast(top)
         val y = when {
             below <= last -> below
-            above >= gap -> above
+            above >= top -> above
             else -> last
         }
         val x = anchorBounds.left.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-        return IntOffset(x, y.coerceAtLeast(gap))
+        return IntOffset(x, y.coerceAtLeast(top))
     }
 }
 
 @Composable
-internal fun ModeMenu(entry: AdapterEntry, choose: (LoginMode) -> Unit) {
+private fun ModeMenu(entry: AdapterEntry, choose: (LoginMode) -> Unit) {
     val catalog = entry.choices
     var query by remember(catalog) { mutableStateOf("") }
     // Never let a stale result be selected while a subsequent query is being filtered.
@@ -168,7 +171,9 @@ internal fun ModeMenu(entry: AdapterEntry, choose: (LoginMode) -> Unit) {
         }
         val rows = results
         when {
-            rows == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            rows == null -> Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
             rows.isEmpty() -> Text("No matching modes", Modifier.padding(16.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite }, color = C.Muted, fontSize = 14.sp)
             else -> LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).selectableGroup(),

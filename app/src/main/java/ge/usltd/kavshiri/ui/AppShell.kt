@@ -198,7 +198,7 @@ private fun AppHeader(
         }
         BoxWithConstraints(Modifier.weight(1f)) {
             val small = maxWidth < 122.dp || narrow
-            val large = maxWidth >= 208.dp && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.1f
+            val large = maxWidth >= (if (home) 145.dp else 208.dp) && androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.1f
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(if (home) "Kavshiri" else stringResource(pages.first { it.id == state.activeTab }.title),
                     color = C.Ink, fontWeight = FontWeight.Bold, fontSize = if (small) 14.sp else 16.sp,
@@ -232,7 +232,7 @@ private fun AppHeader(
             update.isError -> C.Red
             update.busy -> C.Amber
             update.availableRelease != null -> C.Green
-            else -> C.Ink
+            else -> C.Blue
         }, Modifier.testTag("app_updates_button"), if (update.availableRelease == null) 0 else 1) {
             open(Panel.UPDATES)
         }

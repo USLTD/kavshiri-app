@@ -90,28 +90,35 @@ private fun NetworkSummary(wifi: WifiSnapshot, open: () -> Unit) {
             StatusBadge(mark.label, mark.color, icon = mark.icon)
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Wi-Fi settings", Modifier.size(18.dp), C.Muted)
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            wifi.frequency?.let {
-                val band = when (it) {
-                    in 2400..2500 -> "2.4 GHz"
-                    in 4900..5924 -> "5 GHz"
-                    in 5925..7125 -> "6 GHz"
-                    else -> "$it MHz"
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth < 332.dp
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                wifi.frequency?.let {
+                    val band = when (it) {
+                        in 2400..2500 -> "2.4 GHz"
+                        in 4900..5924 -> "5 GHz"
+                        in 5925..7125 -> "6 GHz"
+                        else -> "$it MHz"
+                    }
+                    Metric(Icons.Filled.CellTower, band, C.Cyan, compact)
                 }
-                Metric(Icons.Filled.CellTower, band, C.Cyan)
+                wifi.signal?.let {
+                    Metric(Icons.Filled.SignalWifi4Bar, "$it dBm", if (it < -75) C.Amber else C.Green, compact)
+                }
+                wifi.speed?.let { Metric(Icons.Filled.Speed, "$it Mbps", C.Blue, compact) }
+                wifi.address?.let { Metric(Icons.Filled.Lan, it, C.Purple, compact) }
             }
-            wifi.signal?.let { Metric(Icons.Filled.SignalWifi4Bar, "$it dBm", if (it < -75) C.Amber else C.Green) }
-            wifi.speed?.let { Metric(Icons.Filled.Speed, "$it Mbps", C.Blue) }
-            wifi.address?.let { Metric(Icons.Filled.Lan, it, C.Purple) }
         }
     }
 }
 
 @Composable
-private fun Metric(icon: ImageVector, value: String, color: Color) {
+private fun Metric(icon: ImageVector, value: String, color: Color, compact: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Icon(icon, null, Modifier.size(15.dp), color)
-        Text(value, fontSize = 12.sp, lineHeight = 17.sp, color = C.Ink, fontFamily = JetBrainsMonoFontFamily)
+        Icon(icon, null, Modifier.size(if (compact) 14.dp else 15.dp), color)
+        Text(value, fontSize = if (compact) 11.sp else 12.sp, lineHeight = 17.sp, color = C.Ink,
+            fontFamily = JetBrainsMonoFontFamily)
     }
 }
 
