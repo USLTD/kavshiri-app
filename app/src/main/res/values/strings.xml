@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Wi-Fi AutoConnector</string>
+    <string name="app_name">Kavshiri</string>
     <string name="notification_channel_name">Wi-Fi monitor</string>
     <string name="action_stop">Stop</string>
     <string name="action_retry">Retry</string>

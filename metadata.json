@@ -1,8 +1,5 @@
 {
-  "name": "WI-FI AutoConnector",
-  "description": "Automatic captive Wi-Fi portal sign-in utility with bundled adaptors, system diagnostics, verbose logs, and verified GitHub release updates.",
-  "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
+  "name": "Kavshiri",
+  "description": "Android Wi-Fi monitoring, private Kotlin extensions and local portal capture.",
+  "requestFramePermissions": []
 }

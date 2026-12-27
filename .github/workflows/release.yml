@@ -1,4 +1,4 @@
-name: Build and release APKs
+name: Build and release Kavshiri
 on:
   push:
     branches: ['**']
@@ -23,8 +23,8 @@ jobs:
           java-version: '21'
       - name: Check shell syntax
         run: |
-          for f in ci/*.sh */build.sh; do bash -n "$f"; done
-      - name: Test adaptor API
+          for f in ci/*.sh; do bash -n "$f"; done
+      - name: Test host, extensions and native screens
         run: bash ci/test-adaptors.sh
       - name: Test versioning
         run: bash ci/test-version.sh

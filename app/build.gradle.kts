@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "ge.usltd.autoconnect"
+    namespace = "ge.usltd.kavshiri"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "ge.usltd.autoconnect"
+        applicationId = "ge.usltd.kavshiri"
         minSdk = 31
         targetSdk = 36
         versionCode = System.getenv("APP_VERSION_CODE")?.toInt() ?: 12
-        versionName = System.getenv("APP_VERSION_NAME") ?: "1.8.0-local"
+        versionName = System.getenv("APP_VERSION_NAME") ?: "2.0.0-local"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -21,6 +21,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            proguardFiles("extension-api.pro")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }

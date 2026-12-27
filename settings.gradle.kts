@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "WI-FI AutoConnector"
+rootProject.name = "Kavshiri"
 include(":app")
