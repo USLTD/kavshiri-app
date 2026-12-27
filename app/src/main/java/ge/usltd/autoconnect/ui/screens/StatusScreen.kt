@@ -80,35 +80,28 @@ fun StatusScreen(
                         state.address?.let { StatusBadge(it, C.Muted, icon = Icons.Filled.Lan) }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(true, false).forEach { on ->
-                        val selected = state.enabled == on
-                        val color = if (selected) C.Blue else C.Muted
-                        Surface(
-                            onClick = { if (!selected) onToggleAutoConnect(on) },
-                            modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag(if (on) "auto_connect_switch" else "pause_monitor"),
-                            shape = RoundedCornerShape(7.dp),
-                            color = if (selected) Color(0xFF003256) else Color.Transparent,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) C.Blue else C.Line)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                                Icon(if (on) Icons.Filled.PowerSettingsNew else Icons.Filled.PauseCircle,
-                                    null, Modifier.size(17.dp), color)
-                                Spacer(Modifier.width(6.dp))
-                                Text(if (on) "Auto on" else "Paused", color = if (selected) C.Ink else C.Muted,
-                                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
+                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).clickable(onClick = onAdapters)) {
+                        Text(entry?.adapter?.displayName() ?: "Adapters", color = C.Ink,
+                            fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                        if (entry == null) StatusBadge("${entries.size} enabled", C.Purple)
+                        else SourceBadge(entry.adapter.privateExtension)
                     }
-                }
-                Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).clickable(onClick = onAdapters),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Icon(Icons.Filled.Extension, null, Modifier.size(18.dp), C.Purple)
-                    Text(entry?.adapter?.displayName() ?: "Adapters", Modifier.weight(1f), color = C.Ink, fontSize = 14.sp)
-                    if (entry == null) StatusBadge("${entries.size} enabled", C.Purple)
-                    else SourceBadge(entry.adapter.privateExtension)
-                    Icon(Icons.Filled.ChevronRight, "Manage adapters", Modifier.size(18.dp), C.Muted)
+                    val on = state.enabled
+                    Button(onClick = { onToggleAutoConnect(!on) },
+                        modifier = Modifier.testTag("auto_connect_switch"),
+                        shape = RoundedCornerShape(7.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (on) C.Button else C.Blue,
+                            contentColor = if (on) C.Ink else Color.Black
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                        Icon(if (on) Icons.Filled.Pause else Icons.Filled.PowerSettingsNew,
+                            null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (on) "Pause" else "Auto-connect")
+                    }
                 }
                 if (entry != null) ModePicker(entry) {
                     Adapters.save(context, entry.copy(mode = it))
@@ -196,13 +189,11 @@ private fun ActivityRow(event: MonitorEvent, density: Int, open: () -> Unit) {
         EventType.ERROR -> Icons.Filled.ErrorOutline to C.Red
         EventType.MONITOR -> Icons.Filled.MonitorHeart to C.Purple
     }
-    Row(Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 48.dp).padding(vertical = (5 + 4 * density).dp),
+    Row(Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = (48 + 8 * density).dp).padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(3.dp, 38.dp).background(color, RoundedCornerShape(2.dp)))
-        Column(Modifier.weight(1f)) {
-            Text(event.time, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, color = color)
-            Text(event.title, color = C.Ink, fontSize = 13.sp, lineHeight = 17.sp)
-        }
+        Box(Modifier.size(3.dp, 31.dp).background(color, RoundedCornerShape(2.dp)))
+        Text(event.time, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, color = C.Muted)
+        Text(event.title, color = C.Ink, fontSize = 14.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f))
         StatusBadge(event.type.name, color, icon = icon)
     }
     PanelDivider()

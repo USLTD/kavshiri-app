@@ -1,7 +1,10 @@
 package ge.usltd.autoconnect
 
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.graphics.toPixelMap
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import java.io.File
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import ge.usltd.autoconnect.ui.*
@@ -25,7 +28,10 @@ class DashboardRenderTest {
             WifiAutoConnectorTheme {
                 AppShell(
                     state = MainUiState(events = listOf(
-                        MonitorEvent("08:32:25", "Monitor stopped", EventType.MONITOR)
+                        MonitorEvent("08:32:25", "Monitor stopped", EventType.MONITOR),
+                        MonitorEvent("08:32:21", "Wi-Fi network lost", EventType.WIFI),
+                        MonitorEvent("08:31:23", "Authentication started", EventType.AUTH),
+                        MonitorEvent("08:31:22", "Portal detected", EventType.PORTAL)
                     )),
                     onSelectTab = {}, onOpenSettings = {}, onToggleAutoConnect = {},
                     onRetry = {}, onToggleBackgroundLogin = {}, onToggleStartOnBoot = {},
@@ -37,14 +43,26 @@ class DashboardRenderTest {
                 )
             }
         }
-        // Semantics alone passed even when labels were black on black.
+        // Draw the Compose host directly. Robolectric has no hardware PixelCopy callback.
+        val bitmap = compose.runOnIdle {
+            val view = compose.activity.findViewById<android.view.View>(android.R.id.content)
+            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
+                view.draw(Canvas(it))
+            }
+        }
+        val preview = File("build/reports/paused.png")
+        preview.parentFile?.mkdirs()
+        preview.outputStream().use {
+            Bitmap.createScaledBitmap(bitmap, 412, 892, true).compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
         for (label in listOf("Wi-Fi AutoConnector", "Tbilisi Loves You", "Monitor stopped")) {
-            val pixels = compose.onNodeWithText(label, useUnmergedTree = true)
-                .assertIsDisplayed().captureToImage().toPixelMap()
+            val bounds = compose.onNodeWithText(label, useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             var ink = 0
-            for (x in 0 until pixels.width) for (y in 0 until pixels.height) {
-                val pixel = pixels[x, y]
-                if (pixel.alpha > .8f && pixel.red > .7f && pixel.green > .7f && pixel.blue > .7f) ink++
+            for (x in bounds.left.toInt() until bounds.right.toInt()) for (y in bounds.top.toInt() until bounds.bottom.toInt()) {
+                val pixel = bitmap.getPixel(x, y)
+                if (Color.alpha(pixel) > 200 && Color.red(pixel) > 175 &&
+                    Color.green(pixel) > 175 && Color.blue(pixel) > 175) ink++
             }
             assertTrue("No light foreground for $label ($ink pixels)", ink > 20)
         }
