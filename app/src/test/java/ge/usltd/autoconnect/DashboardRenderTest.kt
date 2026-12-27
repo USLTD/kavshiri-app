@@ -23,11 +23,21 @@ import org.robolectric.annotation.GraphicsMode
 class DashboardRenderTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun pausedDashboardHasReadableText() {
+    @Test fun pausedDashboardHasReadableText() = checkScreen(false)
+
+    @Test
+    @Config(qualifiers = "w360dp-h800dp-xhdpi")
+    fun onlineDashboardHasReadableText() = checkScreen(true)
+
+    private fun checkScreen(online: Boolean) {
+        val status = if (online) StatusUiState(enabled = true, network = "Tbilisi Loves You",
+            statusTag = StatusTag.ONLINE, statusText = "Connected — Android validated",
+            signal = -57, frequency = 5180, speed = 866, address = "192.168.1.42")
+        else StatusUiState()
         compose.setContent {
             WifiAutoConnectorTheme {
                 AppShell(
-                    state = MainUiState(events = listOf(
+                    state = MainUiState(status = status, updates = UpdatesUiState(installedLabel = "1.8.0-dev"), events = listOf(
                         MonitorEvent("08:32:25", "Monitor stopped", EventType.MONITOR),
                         MonitorEvent("08:32:21", "Wi-Fi network lost", EventType.WIFI),
                         MonitorEvent("08:31:23", "Authentication started", EventType.AUTH),
@@ -50,12 +60,13 @@ class DashboardRenderTest {
                 view.draw(Canvas(it))
             }
         }
-        val preview = File("build/reports/paused.png")
+        val preview = File("build/reports", if (online) "online.png" else "paused.png")
         preview.parentFile?.mkdirs()
         preview.outputStream().use {
-            Bitmap.createScaledBitmap(bitmap, 412, 892, true).compress(Bitmap.CompressFormat.PNG, 100, it)
+            Bitmap.createScaledBitmap(bitmap, bitmap.width / 2, bitmap.height / 2, true).compress(Bitmap.CompressFormat.PNG, 100, it)
         }
-        for (label in listOf("Wi-Fi AutoConnector", "Tbilisi Loves You", "Monitor stopped")) {
+        val labels = listOf("Wi-Fi AutoConnector", "Tbilisi Loves You", "Monitor stopped")
+        for (label in labels) {
             val bounds = compose.onNodeWithText(label, useUnmergedTree = true)
                 .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             var ink = 0

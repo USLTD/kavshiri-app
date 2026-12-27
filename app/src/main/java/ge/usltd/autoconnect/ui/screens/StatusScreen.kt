@@ -83,7 +83,7 @@ fun StatusScreen(
                 Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f).clickable(onClick = onAdapters)) {
-                        Text(entry?.adapter?.displayName() ?: "Adapters", color = C.Ink,
+                        Text(if (active != null) "Sign-in mode" else entry?.adapter?.displayName() ?: "Adapters", color = C.Ink,
                             fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                         if (entry == null) StatusBadge("${entries.size} enabled", C.Purple)
                         else SourceBadge(entry.adapter.privateExtension)
@@ -113,7 +113,7 @@ fun StatusScreen(
                         Column(Modifier.fillMaxWidth().padding(9.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(state.statusText, Modifier.weight(1f).testTag("status_message"), color = C.Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Icon(symbol, null, Modifier.size(18.dp), tint)
+                                Icon(symbol, null, Modifier.size(18.dp), tint)
                             }
                             if (state.enabled && state.network != null) {
                                 val stage = when (state.statusTag) {
@@ -158,7 +158,7 @@ fun StatusScreen(
             verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(query, {
                 query = it
-                scope.launch { listState.scrollToItem(if (compact && it.isNotEmpty()) 1 else 0) }
+                scope.launch { listState.scrollToItem(if (compact && query.isNotEmpty()) 1 else 0) }
             }, Modifier.weight(1f), singleLine = true,
                 shape = RoundedCornerShape(8.dp),
                 leadingIcon = { Icon(Icons.Filled.Search, null, tint = C.Blue) },
