@@ -35,6 +35,23 @@ class ModeCatalogTest {
         assertSame(choices[1], entry.copy(mode = choices[1]).effectiveMode(true))
     }
 
+    @Test fun attemptPreservesCustomModeAndOmitsSingleOptionFromStatus() {
+        val single = AdapterEntry(Fixture, true, choices.first(), Fixture.info, ModeCatalog(choices.take(1)))
+        val only = SignInAttempt(1, single, retryDefault = false, background = false)
+        assertSame(choices.first(), only.mode)
+        assertNull(only.label)
+        assertEquals("Authenticating…", only.status)
+        val many = single.copy(choices = ModeCatalog(choices), mode = choices[8296])
+        for (background in listOf(false, true)) {
+            val attempt = SignInAttempt(2, many, retryDefault = false, background = background)
+            assertSame(choices[8296], attempt.mode)
+            assertEquals("Authenticating — Guest access 8296…", attempt.status)
+            val retry = SignInAttempt(3, many, retryDefault = true, background = background)
+            assertSame(choices.first(), retry.mode)
+            assertSame(choices[8296], attempt.mode)
+        }
+    }
+
     @Test fun boundariesAndValidation() {
         assertFalse(ModeCatalog(choices.take(1)).searchable)
         assertFalse(ModeCatalog(choices.take(6)).searchable)

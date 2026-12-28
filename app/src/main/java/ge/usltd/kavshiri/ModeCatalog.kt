@@ -9,6 +9,7 @@ class ModeCatalog(source: List<LoginMode>) {
     val all = source.toList()
     private val positions = HashMap<String, Int>()
     val default get() = all.first()
+    val hasChoice get() = all.size > 1
     val searchable get() = all.size > 6
 
     init {

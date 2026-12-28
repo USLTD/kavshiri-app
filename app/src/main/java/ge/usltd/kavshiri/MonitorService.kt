@@ -1,6 +1,5 @@
 package ge.usltd.kavshiri
 
-import ge.usltd.kavshiri.adaptor.LoginMode
 import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
@@ -33,7 +32,9 @@ class MonitorService : Service() {
     private var callback: ConnectivityManager.NetworkCallback? = null
     private var selected: Network? = null
     private var selectedAdapter: AdapterEntry? = null
-    private var activeId = 0L
+    private var active: SignInAttempt? = null
+    private val activeId get() = active?.id ?: 0L
+    private val activeBackground get() = active?.background == true
     private var nextAttempt = 0L
     private var failures = 0
     private var closed = false
@@ -42,7 +43,6 @@ class MonitorService : Service() {
     private var unsupportedBssid: String? = null
     private var lastStatus = ""
     private var background: BackgroundLogin? = null
-    private var activeBackground = false
     private var visibleFallback = false
     private var backgroundScheduled = false
 
@@ -321,17 +321,24 @@ class MonitorService : Service() {
             cap(c, NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
     }
 
+    private fun beginAttempt(network: Network, inBackground: Boolean): SignInAttempt? {
+        val choice = selectedAdapter ?: return null
+        if (choice != entry(networks[network])) return null
+        val attempt = SignInAttempt(++serial, choice, retryDefault, inBackground)
+        active = attempt
+        status(attempt.status)
+        val host = if (inBackground) "private presentation" else "attached Activity WebView"
+        log("Launching $host; attempt=${attempt.id}; network=$network; mode=${attempt.mode.name}")
+        return attempt
+    }
+
     private fun startBackground() {
         val targetNetwork = selected ?: return
         if (!allowBackground() || visibleFallback || !ready()) return
-        val mode = selectedAdapter?.effectiveMode(retryDefault) ?: return
-        val id = ++serial
-        activeId = id
-        activeBackground = true
-        status("Authenticating — ${mode.label}…")
-        log("Launching private presentation; attempt=$id; network=$targetNetwork; mode=${mode.name}")
-        background = BackgroundLogin(this, id).also { it.start(targetNetwork, mode) }
-        watchdog(id)
+        val attempt = beginAttempt(targetNetwork, inBackground = true) ?: return
+        background = BackgroundLogin(this, attempt)
+        background?.start(targetNetwork)
+        watchdog(attempt.id)
     }
 
     private fun watchdog(id: Long) {
@@ -365,12 +372,7 @@ class MonitorService : Service() {
         ) {
             return
         }
-        val mode = selectedAdapter?.effectiveMode(retryDefault) ?: return
-        val id = ++serial
-        activeId = id
-        activeBackground = false
-        status("Authenticating — ${mode.label}…")
-        log("Launching attached Activity WebView; attempt=$id; network=$targetNetwork; mode=${mode.name}")
+        val id = beginAttempt(targetNetwork, inBackground = false)?.id ?: return
         try {
             host.startActivity(
                 Intent(host, LoginActivity::class.java)
@@ -385,9 +387,9 @@ class MonitorService : Service() {
     }
 
     private fun completed(ok: Boolean, reason: String) {
-        val wasBackground = activeBackground
-        activeId = 0L
-        activeBackground = false
+        val finished = active ?: return
+        val wasBackground = finished.background
+        active = null
         background = null
         log("${if (wasBackground) "Background" else "Activity"} result: $reason")
         if (ok) {
@@ -422,8 +424,8 @@ class MonitorService : Service() {
             status("Captive portal — open app to connect")
             return
         }
-        val choice = selectedAdapter
-        if (!retryDefault && choice?.canFallBack == true) {
+        val choice = finished.entry
+        if (finished.mode == choice.mode && choice.canFallBack) {
             retryDefault = true
             nextAttempt = 0L
             status("Sign-in failed — retrying ${choice.choices.default.label}")
@@ -449,11 +451,10 @@ class MonitorService : Service() {
     private fun cancel(reason: String) {
         val id = activeId
         if (id != 0L) {
-            activeId = 0L
+            active = null
             log(reason)
             val bg = background
             background = null
-            activeBackground = false
             if (bg != null) {
                 bg.abort(reason)
             } else {
@@ -522,11 +523,8 @@ class MonitorService : Service() {
             s.offerInternal(host)
         }
 
-        fun modeFor(id: Long): LoginMode? {
-            val s = instance ?: return null
-            if (!owns(id)) return null
-            return s.selectedAdapter?.effectiveMode(s.retryDefault)
-        }
+        internal fun foregroundAttempt(id: Long): SignInAttempt? =
+            instance?.active?.takeIf { it.id == id && !it.background && owns(id) }
 
         fun owns(id: Long): Boolean {
             val s = instance ?: return false

@@ -16,7 +16,7 @@ PY
 (cd dist && sha256sum "$asset" latest.json > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
 {
   printf '## Kavshiri %s\n\n' "$RELEASE_VERSION"
-  printf 'Kavshiri starts with no installed extensions. Open **Extensions → Browse** to install a private Kotlin APK. Enable it, choose a mode, then tap **Start**.\n\n'
+  printf 'Kavshiri starts with no installed extensions. Open **Extensions → Browse** to install a private Kotlin APK. Enable it, choose a mode if available, then tap **Start**. Search appears inside the picker for seven or more modes.\n\n'
   printf 'Open **Logs → Portal capture** for a local recording. Capture works without an extension.\n\n'
   printf '[Extension source](https://github.com/USLTD/kavshiri-extensions) · [Guide](https://github.com/USLTD/kavshiri-app/blob/main/README.md)\n\n'
   printf '## Changes\n\n'

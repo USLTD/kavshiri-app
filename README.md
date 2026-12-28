@@ -10,17 +10,29 @@ An Android 12+ Wi-Fi monitor with private Kotlin extensions, a searchable activi
   <img src="docs/extensions.png" width="30%" alt="Installed private APK with extension-provided modes">
 </p>
 
-Native screenshots with sample data · [320 dp layout](docs/narrow.png)
+Native screens with sample data · [320 dp](docs/narrow.png) · [One mode](docs/single-mode.png) · [Search](docs/mode-search.png) · [Long result](docs/mode-filtered.png)
 
 ## Get connected
 
 1. Install the **kavshiri** APK from Releases. This is a fresh installation using `ge.usltd.kavshiri`. If an older Wi-Fi utility is monitoring the same network, turn it off first.
 2. Open **Browse**. Choose an extension, download it and review the network, portal host, package and signing certificate. You can also use **Import APK** with a local file.
-3. Choose **Trust & install**. Open **Extensions**, enable the switch and select a mode. Every extension supplies its own modes. New installations and updates start disabled.
+3. Choose **Trust & install**. Open **Extensions** and enable the switch. Choose a sign-in mode if the extension offers several. New installations and updates start disabled.
 4. Return to the dashboard and tap **Start**. Grant precise location and turn on Location so Android can identify the Wi-Fi network. Allow notifications for the Stop action.
 5. Join the matching open network. The network badge shows Android’s validation state. Sign-in progress and retries appear when needed. Tap **Auto on** to pause.
 
 Kavshiri ships with **zero extensions**. No network profile is preselected. You can inspect Wi-Fi, run device checks and record a portal straight away. A private installation saves the APK inside Kavshiri. It runs with Kavshiri’s permissions, so approve only code you trust.
+
+## Sign-in modes
+
+Each extension supplies its own modes. The dashboard and **Extensions** share the same selection. The number beside the list icon tells you how many modes are available.
+
+| Modes | What you see |
+| --- | --- |
+| 1 | Kavshiri uses it automatically and hides the selector. |
+| 2–6 | Tap the current mode for a list. The active row has a blue check. |
+| 7 or more | The same list adds **Search modes** at the top. Filter by name or ID, then tap a result. |
+
+The choice is saved per extension. Back or an outside tap closes the list without changing it. The search field at the bottom of the dashboard filters activity independently.
 
 ## Dashboard
 

@@ -63,7 +63,7 @@ private fun ModeIcon(mode: LoginMode) {
 @Composable
 fun ModePicker(entry: AdapterEntry, select: (LoginMode) -> Unit) {
     val catalog = entry.choices
-    if (catalog.all.size == 1) return
+    if (!catalog.hasChoice) return
     var open by remember(catalog) { mutableStateOf(false) }
     var width by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current

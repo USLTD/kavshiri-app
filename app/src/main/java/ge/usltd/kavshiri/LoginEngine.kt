@@ -1,6 +1,5 @@
 package ge.usltd.kavshiri
 
-import ge.usltd.kavshiri.adaptor.LoginMode
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
@@ -36,9 +35,8 @@ import java.util.concurrent.Executors
 internal class LoginEngine(
     private val context: Context,
     private val browser: FrameLayout,
-    private val attemptId: Long,
+    private val attempt: SignInAttempt,
     private val requested: Network?,
-    private val selectedMode: LoginMode,
     private val host: Host
 ) {
     interface Host {
@@ -47,6 +45,8 @@ internal class LoginEngine(
         fun result(ok: Boolean, reason: String)
     }
 
+    private val attemptId = attempt.id
+    private val selectedMode = attempt.mode
     private var reported = false
     private val ui = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -145,9 +145,8 @@ internal class LoginEngine(
         c != null && c.hasCapability(capability)
 
     private fun refresh() {
-        val modeLabel = selectedMode.label
         val phase = if (running) "Authenticating" else "Waiting for Wi-Fi"
-        host.state("$modeLabel · $phase")
+        host.state(attempt.label?.let { "$it · $phase" } ?: phase)
     }
 
     private fun say(s: String) {
@@ -173,7 +172,7 @@ internal class LoginEngine(
         if (running || reported || !MonitorService.owns(attemptId) || !matches(caps)) return
         val entry = match(caps) ?: return
         val matched = entry.adapter
-        if (entry.choices.find(selectedMode.name) != selectedMode) {
+        if (entry != attempt.entry || matched !== attempt.entry.adapter) {
             end("Network identity or mode changed", false)
             return
         }
@@ -190,7 +189,8 @@ internal class LoginEngine(
         bound = n
         val t = ++generation
         activeGeneration = t
-        say("--- ${selectedMode.label} · ${matched.displayName()} ---")
+        val title = listOfNotNull(attempt.label, matched.displayName()).joinToString(" · ")
+        say("--- $title ---")
         refresh()
         if (cap(caps, NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
             end("Already online — Android validated", true)

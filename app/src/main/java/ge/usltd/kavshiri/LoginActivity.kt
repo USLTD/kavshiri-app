@@ -64,9 +64,9 @@ class LoginActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         attemptId = intent.getLongExtra("attemptId", -1L)
-        val requested = intent.getParcelableExtra("network", Network::class.java)
-        val mode = MonitorService.modeFor(attemptId)
-        if (requested == null || mode == null) {
+        val requested = androidx.core.content.IntentCompat.getParcelableExtra(intent, "network", Network::class.java)
+        val attempt = MonitorService.foregroundAttempt(attemptId)
+        if (requested == null || attempt == null) {
             reported = true
             MonitorService.complete(attemptId, false, "Invalid or expired Activity request")
             finish()
@@ -151,9 +151,8 @@ class LoginActivity : ComponentActivity() {
                                     engine = LoginEngine(
                                         context = this@LoginActivity,
                                         browser = browser,
-                                        attemptId = attemptId,
+                                        attempt = attempt,
                                         requested = requested,
-                                        selectedMode = mode,
                                         host = object : LoginEngine.Host {
                                             override fun stage(line: String) {
                                                 if (journal.length > 65_000) {

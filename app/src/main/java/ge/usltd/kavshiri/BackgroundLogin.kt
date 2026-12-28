@@ -1,6 +1,5 @@
 package ge.usltd.kavshiri
 
-import ge.usltd.kavshiri.adaptor.LoginMode
 import android.app.Presentation
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
@@ -15,8 +14,9 @@ import android.widget.FrameLayout
 /** Own-content-only display: no screen capture, overlay, or Activity launch. */
 internal class BackgroundLogin(
     private val service: MonitorService,
-    private val id: Long
+    private val attempt: SignInAttempt
 ) {
+    private val id = attempt.id
     private val ui = Handler(Looper.getMainLooper())
     private var display: VirtualDisplay? = null
     private var sink: ImageReader? = null
@@ -25,7 +25,7 @@ internal class BackgroundLogin(
     private var wake: PowerManager.WakeLock? = null
     private var done = false
 
-    fun start(network: Network, mode: LoginMode) {
+    fun start(network: Network) {
         try {
             val pm = service.getSystemService(PowerManager::class.java)
             wake = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AutoConnect:login")?.apply {
@@ -101,9 +101,8 @@ internal class BackgroundLogin(
                             engine = LoginEngine(
                                 pres.context,
                                 browser,
-                                id,
+                                attempt,
                                 network,
-                                mode,
                                 object : LoginEngine.Host {
                                     override fun stage(line: String) {}
                                     override fun state(value: String) {}

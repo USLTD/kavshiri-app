@@ -19,6 +19,18 @@ data class AdapterEntry(
     fun effectiveMode(retryDefault: Boolean) = if (retryDefault && canFallBack) choices.default else mode
 }
 
+/** Both hosts use the same extension and mode for the lifetime of an attempt. */
+internal class SignInAttempt(
+    val id: Long,
+    val entry: AdapterEntry,
+    retryDefault: Boolean,
+    val background: Boolean
+) {
+    val mode = entry.effectiveMode(retryDefault)
+    val label = mode.label.takeIf { entry.choices.hasChoice }
+    val status = label?.let { "Authenticating — $it…" } ?: "Authenticating…"
+}
+
 object Adapters {
     private const val APPROVED = "approved.apk.digests"
     private fun enabledKey(id: String) = "enabled.$id"

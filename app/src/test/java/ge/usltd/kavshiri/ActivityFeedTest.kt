@@ -6,6 +6,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ActivityFeedTest {
+    @Test fun modeSelectionKeepsExtensionSpelling() {
+        val prefix = "2026-12-27 14:01:02.123 +0400 [12111] Status: "
+        val events = recentEvents(listOf("Authenticating…", "Authenticating — ePass · ღამე…",
+            "Sign-in failed — retrying City guest").joinToString("\n") { prefix + it })
+        assertEquals(listOf(EventType.WARNING, EventType.AUTH, EventType.AUTH), events.map { it.type })
+        assertEquals("ePass · ღამე", events[1].detail)
+        assertEquals("", events[2].detail)
+    }
+
     @Test fun validationAndPrivateDiagnostics() {
         val prefix = "2026-12-27 14:01:02.123 +0400 [12111] "
         val events = recentEvents(listOf(
